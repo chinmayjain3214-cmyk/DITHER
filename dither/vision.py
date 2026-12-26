@@ -1,7 +1,6 @@
 """Scene-aware saliency, optional people models and manual region propagation."""
 
 import logging
-from dataclasses import replace
 
 import cv2 as cv
 import numpy as np
@@ -11,28 +10,10 @@ from .config import ASSETS
 cv.setNumThreads(4)
 
 
-def optimize(rgba, s, live=False):
-    h, w = rgba.shape[:2]
-    probe = cv.resize(rgba, (256, 160), interpolation=cv.INTER_AREA)
-    light = cv.cvtColor(probe, cv.COLOR_RGBA2GRAY)
-    lo, med, hi = np.percentile(light, [3, 50, 97])
-    detail = cv.Laplacian(light, cv.CV_32F).std()
-    noise = np.mean(cv.absdiff(light, cv.medianBlur(light, 3)))
-    width = s.target(w, h)[0]
-    cols = int(np.clip(width**0.51 * (3.9 + min(detail, 85) / 92), 108, 520))
-    return replace(
-        s,
-        columns=cols,
-        size=0,
-        density="Manual",
-        brightness=int(np.clip((111 - med) * 0.08, -8, 10)),
-        gamma=int(np.clip(105 + (110 - med) * 0.25, 88, 134)),
-        contrast=int(np.clip(102 + (187 - hi + lo) * 0.12, 96, 125)),
-        sharpness=int(np.clip(31 - detail * 0.2, 6, 32)),
-        edge=int(np.clip(54 + detail * 0.24, 55, 82)),
-        denoise=int(np.clip(5 + noise * 1.6, 5, 50)),
-        profile="Performance" if live else s.profile,
-    )
+def optimize(rgba, s, live=False, samples=None, check=lambda: None):
+    from .optimize import choose
+
+    return choose(rgba, s, live, samples, check)
 
 
 def saliency(rgb):
@@ -102,20 +83,33 @@ class Vision:
                 self.face = cv.FaceDetectorYN.create(
                     str(ASSETS / "face.onnx"), "", (320, 320), 0.75, 0.3
                 )
+            # Letterbox the subject before inference. Reverse the padding for
+            # both outputs, including detections outside the content area.
+            side = 320
+            scale = side / max(h, w)
+            a, b = max(1, round(w * scale)), max(1, round(h * scale))
+            left, top = (side - a) // 2, (side - b) // 2
+            padded = np.zeros((side, side, 3), np.uint8)
+            padded[top : top + b, left : left + a] = cv.resize(rgb, (a, b))
             self.net.setInput(
-                cv.dnn.blobFromImage(rgb, 1 / 127.5, (192, 192), (127.5,) * 3)
+                cv.dnn.blobFromImage(padded, 1 / 127.5, (192, 192), (127.5,) * 3)
             )
-            pred = self.net.forward()[0, 1]
-            self.people = cv.resize(pred, (w, h))
+            pred = cv.resize(self.net.forward()[0, 1], (side, side))
+            self.people = cv.resize(pred[top : top + b, left : left + a], (w, h))
             self.faces = np.zeros((h, w), np.float32)
-            small = cv.resize(cv.cvtColor(rgb, cv.COLOR_RGB2BGR), (320, 320))
-            boxes = self.face.detect(small)[1]
+            boxes = self.face.detect(cv.cvtColor(padded, cv.COLOR_RGB2BGR))[1]
             if boxes is not None:
-                for x, y, a, b, *_ in boxes:
+                for x, y, fw, fh, *_ in boxes:
                     cv.ellipse(
                         self.faces,
-                        (int((x + a / 2) * w / 320), int((y + b / 2) * h / 320)),
-                        (int(a * w / 510), int(b * h / 510)),
+                        (
+                            int((x + fw / 2 - left) / scale),
+                            int((y + fh / 2 - top) / scale),
+                        ),
+                        (
+                            max(1, int(fw * 0.63 / scale)),
+                            max(1, int(fh * 0.63 / scale)),
+                        ),
                         0,
                         0,
                         360,
@@ -127,11 +121,15 @@ class Vision:
             self.disabled = True
             self.people = self.faces = None
 
-    def analyze(self, rgba, rows, cols, s, temporal):
-        w, h = 224, 144
+    def analyze(self, rgba, rows, cols, s, temporal, aspect=None):
+        aspect = aspect or rgba.shape[1] / rgba.shape[0]
+        w, h = (
+            max(32, min(256, round(208 * aspect**0.5))),
+            max(32, min(256, round(208 / aspect**0.5))),
+        )
         rgb = cv.resize(rgba, (w, h), interpolation=cv.INTER_AREA)[:, :, :3].copy()
         gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
-        cut = not temporal or self.old is None
+        cut = not temporal or self.old is None or self.old.shape != gray.shape
         maps = None
         if not cut:
             delta = cv.absdiff(self.old, gray)

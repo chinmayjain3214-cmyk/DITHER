@@ -185,7 +185,7 @@ class Renderer:
         rgba, box = sample(source, (w, h), s, (4 * cols, 4 * rows, 4 / cw, 4 / ch))
         key = (repr(s), rows, cols)
         temporal = temporal and key == self.signature
-        mask, cut, maps = self.vision.analyze(rgba, rows, cols, s, temporal)
+        mask, cut, maps = self.vision.analyze(rgba, rows, cols, s, temporal, w / h)
         check()
         rgba, lum = process(rgba, mask, s)
         prev = self.history
@@ -251,6 +251,29 @@ class Renderer:
             pixels = backend.paint(cells, atlas.pixels, w, h, box, s.transparent)
         if s.mode == "Hybrid" and s.hybrid:
             layer, _ = sample(source, (w, h), s)
+            # Hybrid respects the selected colour space and inversion.
+            if s.invert or s.color != "Original" or s.saturation != 100:
+                layer = layer.copy()
+                rgb = layer[:, :, :3]
+                if s.invert:
+                    rgb[:] = 255 - rgb
+                gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
+                if s.color == "Custom":
+                    rgb[:] = np.uint8(
+                        gray[:, :, None].astype(np.float32)
+                        * np.array(ImageColor.getrgb(s.foreground)[:3])
+                        / 255
+                    )
+                elif s.color != "Original":
+                    rgb[:] = gray[:, :, None]
+                else:
+                    rgb[:] = cv.addWeighted(
+                        rgb,
+                        s.saturation / 100,
+                        cv.cvtColor(gray, cv.COLOR_GRAY2RGB),
+                        1 - s.saturation / 100,
+                        0,
+                    )
             if s.isolate:
                 layer = layer.copy()
                 layer[:, :, 3] = cv.multiply(

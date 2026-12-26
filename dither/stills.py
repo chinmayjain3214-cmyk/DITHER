@@ -107,6 +107,15 @@ def svg(path, f, s, check):
         write("</g></svg>")
 
 
+def save_png(path, pixels, check):
+    with atomic(path, pixels.shape[0] * pixels.shape[1]) as tmp:
+        check()
+        Image.fromarray(pixels).save(tmp, format="PNG", compress_level=4)
+        with Image.open(tmp) as img:
+            img.verify()
+        check()
+
+
 def export_image(path, source, s, quality=94, check=lambda: None):
     ext = Path(path).suffix.lower()
     if ext in (".jpg", ".jpeg") and s.transparent:

@@ -119,6 +119,28 @@ class Reader:
     def close(self):
         self.src.close()
 
+    def samples(self, first, check):
+        """Bounded thumbnails of adjacent pairs across the movie, preserving position."""
+        from .optimize import thumb
+
+        saved = self.time
+        result = []
+        try:
+            for t in (0.0, 0.36 * self.duration, 0.76 * self.duration):
+                check()
+                a = first if t == 0 and saved == 0 else self.read(t)
+                if a is None:
+                    break
+                b = self.read()
+                result.extend((thumb(a), thumb(b if b is not None else a)))
+                if self.duration <= 0:
+                    break
+        except (av.FFmpegError, ValueError):
+            logging.warning("Could not sample all video positions.")
+        finally:
+            self.read(max(0, saved))
+        return result or [thumb(first)]
+
 
 def codec_name(ext, opts, w, h):
     if ext == ".gif":
@@ -268,6 +290,10 @@ def encode_stream(path, source, s, opts, progress, check):
         if ext == ".gif":
             rate = min(rate, Fraction(100))
         estimate = round(total * opts.bitrate * 125) if opts.bitrate else 0
+        # A low floor protects the destination without assuming a fixed
+        # compression ratio. The muxer still handles real out-of-space errors.
+        if not estimate and total > 0:
+            estimate = round(total * (24000 if audio else 12000))
         with atomic(path, estimate) as tmp:
             with av.open(str(tmp), "w") as out:
                 # Get display orientation before any packet can write the header.
@@ -277,7 +303,15 @@ def encode_stream(path, source, s, opts, progress, check):
                         raise ValueError("The video is empty or corrupted.")
                     h, w = unpack(first, probe.streams.video[0]).shape[:2]
                 writer = Writer(out, s.target(w, h), rate, ext, opts)
-                if audio:
+                passthrough = bool(
+                    audio
+                    and ext == ".mp4"
+                    and audio.codec_context.name == "aac"
+                    and audio.codec_context.extradata
+                )
+                if passthrough:
+                    dst = out.add_stream_from_template(audio)
+                elif audio:
                     dst = out.add_stream(
                         "aac" if ext == ".mp4" else "libopus", rate=48000
                     )
@@ -311,6 +345,15 @@ def encode_stream(path, source, s, opts, progress, check):
 
                 for packet in src.demux([v, audio] if audio else [v]):
                     check()
+                    if passthrough and packet.stream == audio:
+                        if packet.dts is not None:
+                            offset = round(start / packet.time_base)
+                            packet.dts -= offset
+                            if packet.pts is not None:
+                                packet.pts -= offset
+                            packet.stream = dst
+                            out.mux(packet)
+                        continue
                     for frame in packet.decode():
                         if isinstance(frame, av.AudioFrame):
                             if frame.pts is not None:
@@ -341,7 +384,7 @@ def encode_stream(path, source, s, opts, progress, check):
                     raise ValueError("No frames were decoded.")
                 write(*pending)
                 writer.finish()
-                if audio:
+                if audio and not passthrough:
                     sound(None)
                     for packet in dst.encode(None):
                         out.mux(packet)
