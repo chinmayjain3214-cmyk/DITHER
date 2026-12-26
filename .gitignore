@@ -12,3 +12,4 @@ release/
 qa/tmp/
 *.pdb
 *.exp
+*.lib

@@ -1,0 +1,145 @@
+from dataclasses import dataclass
+from math import ceil
+from PIL import ImageColor
+import cv2 as cv
+import numpy as np
+from . import backend
+from .atlas import build,metrics
+from .config import PROFILES
+from .vision import Vision
+
+@dataclass
+class Frame:
+    pixels: np.ndarray
+    cells: np.ndarray
+    atlas: object
+    box: tuple
+    backend: str
+    cut: bool
+
+    def indices(self):
+        return self.cells[:,:,0].astype(np.int32)+256*self.cells[:,:,1].astype(np.int32)
+
+def placement(shape,w,h,s):
+    sh,sw=shape[:2]
+    padding=round(min(w,h)*s.padding/100)
+    usable_w,usable_h=w-2*padding,h-2*padding
+    scale=(max if s.fit=="Fill" else min)(usable_w/sw,usable_h/sh)
+    x=padding+(usable_w-sw*scale)*s.x/100
+    y=padding+(usable_h-sh*scale)*s.y/100
+    box=(max(round(x),padding),max(round(y),padding),
+         min(round(x+sw*scale),w-padding),min(round(y+sh*scale),h-padding))
+    return x,y,scale,box
+
+def sample(source,wh,s,grid=None):
+    w,h=wh
+    x,y,scale,box=placement(source.shape,w,h,s)
+    sh,sw=source.shape[:2]
+    width,height,dx,dy=(w,h,1,1) if grid is None else grid
+    if (width,height)==(sw,sh) and scale==1 and dx==dy==1:
+        return source,box
+    rx,ry=scale*dx,scale*dy
+    # Prefilter minification before affine positioning. Pixel centres share the
+    # same transform in preview, export, comparison and manual mask views.
+    if rx<0.9 or ry<0.9:
+        size=(max(1,min(sw,round(sw*rx))),max(1,min(sh,round(sh*ry))))
+        source=cv.resize(source,size,interpolation=cv.INTER_AREA)
+        rx*=sw/size[0]
+        ry*=sh/size[1]
+    matrix=np.float32([[rx,0,x*dx+(rx-1)/2],[0,ry,y*dy+(ry-1)/2]])
+    view=cv.warpAffine(source,matrix,(width,height),flags=cv.INTER_LINEAR if grid else cv.INTER_CUBIC,
+                       borderMode=cv.BORDER_REPLICATE)
+    l,t,r,b=[round(v*m) for v,m in zip(box,(dx,dy,dx,dy))]
+    view[:t]=0
+    view[b:]=0
+    view[:,:l]=0
+    view[:,r:]=0
+    return view,box
+
+def process(rgba,mask,s):
+    rgb=cv.cvtColor(rgba,cv.COLOR_RGBA2RGB)
+    if s.denoise>0 and s.profile!="Performance":
+        rgb=cv.bilateralFilter(rgb,5,3+s.denoise*0.52,2)
+    ramp=np.arange(256,dtype=np.float32)/255
+    ramp=(ramp**(100/s.gamma)-0.5)*(s.contrast/100)+0.5+s.brightness/255
+    lut=np.uint8(np.clip(ramp*255+0.5,0,255))
+    rgb=cv.LUT(rgb,255-lut if s.invert else lut)
+    lum=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
+    if s.saturation!=100:
+        rgb=cv.addWeighted(rgb,s.saturation/100,cv.cvtColor(lum,cv.COLOR_GRAY2RGB),1-s.saturation/100,0)
+    influence=cv.resize(mask,(lum.shape[1],lum.shape[0]),interpolation=cv.INTER_LINEAR)
+    if s.simplify:
+        amount=np.uint8((255-influence)*(s.simplify/100))
+        # Convex blend with wider neighbourhood in the background.
+        blurred=cv.GaussianBlur(rgb,(11,11),3.2)
+        m=cv.cvtColor(amount,cv.COLOR_GRAY2RGB)
+        rgb=cv.add(cv.multiply(rgb,255-m,scale=1/255),cv.multiply(blurred,m,scale=1/255))
+        lum=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
+    if s.detail and s.profile!="Performance":
+        eq=cv.createCLAHE(clipLimit=1.6,tileGridSize=(8,8)).apply(lum)
+        diff=cv.subtract(eq,lum,dtype=cv.CV_16S).clip(-42,42)
+        strength=(0.15+s.emphasis/260*influence.astype(np.float32)/255)*(s.detail/100)
+        lum=cv.add(lum,diff*strength,dtype=cv.CV_8U)
+    if s.sharpness:
+        amount=s.sharpness/95
+        lum=cv.addWeighted(lum,1+amount,cv.GaussianBlur(lum,(5,5),1.2),-amount,0)
+    out=cv.cvtColor(rgb,cv.COLOR_RGB2RGBA)
+    out[:,:,3]=rgba[:,:,3]
+    return out,lum
+
+class Renderer:
+    def __init__(self):
+        self.vision=Vision()
+        self.history=None
+        self.signature=None
+
+    def render(self,source,s,temporal=False,check=lambda:None):
+        if source.dtype!=np.uint8 or source.ndim!=3 or source.shape[-1]!=4:
+            raise ValueError("Expected an RGBA frame.")
+        h0,w0=source.shape[:2]
+        w,h=s.target(w0,h0)
+        if min(w,h)<1:
+            raise ValueError("Enter positive canvas dimensions.")
+        cw,ch,size=metrics(s,w)
+        cols,rows=ceil(w/cw),ceil(h/ch)
+        if max(w,h,cols*4,rows*4)>2147483647 or rows*cols>120000000:
+            raise ValueError("This character grid exceeds the native buffer address range.")
+        atlas=build(s.style,s.font,s.weight,s.custom,s.typography,cw,ch,size)
+        check()
+        rgba,box=sample(source,(w,h),s,(4*cols,4*rows,4/cw,4/ch))
+        key=(repr(s),rows,cols)
+        temporal=temporal and key==self.signature
+        mask,cut,maps=self.vision.analyze(rgba,rows,cols,s,temporal)
+        check()
+        rgba,lum=process(rgba,mask,s)
+        prev=self.history
+        if cut or prev is None:
+            prev=np.zeros((rows,cols,12),np.uint8)
+        elif maps is not None:
+            mh,mw=maps[0].shape
+            xx=(cv.resize(maps[0],(cols,rows))+0.5)*cols/mw-0.5
+            yy=(cv.resize(maps[1],(cols,rows))+0.5)*rows/mh-0.5
+            prev=cv.remap(prev,xx,yy,cv.INTER_NEAREST)
+        params=np.array([cols,len(atlas.chars),PROFILES.index(s.profile),s.emphasis/100,s.simplify/100,
+                         s.detail/100,s.edge/100,("Original","Grayscale","Monochrome","Custom").index(s.color),
+                         s.stability/100 if not cut else 0,s.style=="Braille",
+                         ("Black","Adaptive","Source","Custom").index(s.background),s.intensity/100,
+                         *ImageColor.getrgb(s.foreground)[:3],*ImageColor.getrgb(s.backdrop)[:3],s.isolate],np.float32)
+        cells,device=backend.match(rgba,lum,mask,atlas.features,prev,params,s.gpu)
+        self.history=cells
+        self.signature=key
+        check()
+        pixels=backend.paint(cells,atlas.pixels,w,h,box,s.transparent)
+        if s.mode=="Hybrid" and s.hybrid:
+            layer,_=sample(source,(w,h),s)
+            if s.isolate:
+                layer=layer.copy()
+                layer[:,:,3]=cv.multiply(layer[:,:,3],cv.resize(mask,(w,h)),scale=1/255)
+            blend=s.hybrid/100
+            if not s.transparent:
+                layer=layer.copy()
+                for c in range(3):
+                    layer[:,:,c]=cv.multiply(layer[:,:,c],layer[:,:,3],scale=1/255)
+                layer[:,:,3]=255
+            pixels=cv.addWeighted(pixels,1-blend,layer,blend,0)
+        return Frame(pixels,cells,atlas,box,device,cut)
