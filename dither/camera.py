@@ -89,10 +89,10 @@ class LiveOutput:
                         writer.finish()
                     verify_video(tmp)
             else:
-                import pyvirtualcam as vc
+                from .virtual import Sender
                 if NAME not in [n for _,n in devices()]:
                     raise OSError("DITHER Camera is not registered. Run the optional x64 camera installer, then restart the receiving app.")
-                with vc.Camera(*self.wh,self.fps,fmt=vc.PixelFormat.RGBA,backend="unitycapture",device=NAME) as camera:
+                with Sender() as camera:
                     self.loop(lambda a,i:camera.send(a))
         except Exception as e:
             self.error=str(e)

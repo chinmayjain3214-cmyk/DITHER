@@ -13,3 +13,5 @@ qa/tmp/
 *.pdb
 *.exp
 *.lib
+.ruff_cache/
+qa/desktop/portrait.png

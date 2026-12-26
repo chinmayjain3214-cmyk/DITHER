@@ -21,7 +21,7 @@ class Settings:
     profile: str = "Balanced"
     font: str = "JetBrains Mono"
     typography: str = "Modern"
-    weight: int = 650
+    weight: int = 700
     custom: str = "DITHER"
     density: str = "Fine"
     columns: int = 192

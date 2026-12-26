@@ -15,7 +15,7 @@ def optimize(rgba,s,live=False):
     detail=cv.Laplacian(light,cv.CV_32F).std()
     noise=np.mean(cv.absdiff(light,cv.medianBlur(light,3)))
     width=s.target(w,h)[0]
-    cols=int(np.clip(width**0.55*(2.6+min(detail,85)/115),75,520))
+    cols=int(np.clip(width**0.51*(3.9+min(detail,85)/92),108,520))
     return replace(s,columns=cols,size=0,density="Manual",
                    brightness=int(np.clip((111-med)*0.08,-8,10)),
                    gamma=int(np.clip(105+(110-med)*0.25,88,134)),
