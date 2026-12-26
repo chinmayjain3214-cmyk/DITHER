@@ -15,8 +15,9 @@ Setup builds a local environment, installs requirements.txt, builds native/rende
     .\.venv\Scripts\python.exe -m tools.benchmark
     .\.venv\Scripts\python.exe -m tools.orbit
     .\.venv\Scripts\python.exe -m tools.acceptance
+    .\.venv\Scripts\python.exe -m tools.motion_qa
 
-The first command runs regressions, generates local fixtures and launches the UI briefly. Screenshots are written under qa/v1. The second command benchmarks synthetic and licensed inputs including a two-minute movie. The third builds the original ringed-planet test scene and renders its still and six-second video. The fourth measures the automatic portrait and cat results, renders the automatic orbit sample when the source exists, and checks ten minutes of VFR media with 48 kHz AAC. It compares the saved 0.9.0 reference files when available. Generated QA and sample files use fixed filenames. Run in a clean checkout to keep earlier evidence intact. No physical camera is opened by these commands.
+The first command runs regressions, generates local fixtures and launches the UI briefly. Screenshots are written under qa/v1. The second command benchmarks synthetic and licensed inputs including a two-minute movie. The third builds the original ringed-planet test scene and renders its still and six-second video. The fourth measures the automatic portrait and cat results, renders the automatic orbit sample when the source exists, and checks ten minutes of VFR media with 48 kHz AAC. It compares the saved 0.9.0 reference files when available. The final command measures simulated 720p Qt delivery and verifies the original scrolling scene. Generated QA and sample files use fixed filenames. Run in a clean checkout to keep earlier evidence intact. No physical camera is opened by these commands.
 
 To repeat the unregistered DirectShow loopback, close all virtual-camera applications first on a clean test machine without other Unity Capture senders or devices. Run .\tools\check_camera.ps1. It uses the downloaded DLL by absolute path in a temporary graph. It never invokes regsvr32.
 
@@ -29,3 +30,10 @@ PyInstaller reads DITHER-release.spec and rebuilds dist-v1/DITHER. The older dis
 To test the frozen executable in isolation, create a fresh directory with portrait.png from tests/astronaut.png and input.mp4 from qa/v1. Set DITHER_HOME to a temporary settings directory. Run DITHER.exe --verify followed by the full fixture directory path. The runner writes screenshots, still.png, converted.mp4 and passed.json there. It opens no physical camera. For normal use run dist-v1\DITHER\DITHER.exe with no flags or pass one local media path.
 
 The optional DITHER Camera installer needs administrator rights. It targets x64 DirectShow. Close camera clients and uninstall it separately in Installed apps. The studio installer is per-user. See KNOWN_ISSUES.md for outstanding checks.
+
+## Source snapshot and integrity
+
+After committing the reviewed source and test evidence, run these commands in PowerShell from the repository root. Use the version matching the installers. The source archive excludes generated binaries and local caches. Setup rebuilds the native library.
+
+    git archive --format=zip --prefix=DITHER-1.0.0/ --output=release/DITHER-1.0.0-Source.zip HEAD
+    Get-ChildItem release/DITHER-1.0.0-* -File | Sort-Object Name | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + ' ' + $_.Name } | Set-Content release/SHA256SUMS-1.0.0.txt -Encoding ascii

@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
+import av
 import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
@@ -292,3 +293,91 @@ class DesktopTests(TestCase):
             self.assertFalse(w.jobs.draft)
         self.assertEqual(len(self.errors), 2)
         self.assertFalse(self.mock.called)
+
+    def test_live_recording_and_missing_virtual_device(self):
+        w = self.window
+        w.change_mode(True)
+        w.camera()
+        self.wait_for(lambda: w.pixels is not None)
+        bar = w.camera_bar
+        dest = self.home / "record.mp4"
+        with patch(
+            "dither.live_ui.QFileDialog.getSaveFileName", return_value=(str(dest), "")
+        ):
+            w.rec_btn.click()
+        self.wait_for(lambda: "Recording" in w.live_badge.text() and bar.rec.ready)
+        self.assertFalse(w.flip_cam.isEnabled())
+        active = bar.rec
+        w.change_mode(False)
+        self.assertIs(bar.rec, active)
+        w.change_mode(True)
+        w.rec_btn.click()
+        self.assertIsNone(bar.rec)
+        self.assertFalse(active.thread.is_alive())
+        with av.open(str(dest)) as stream:
+            self.assertFalse(stream.streams.audio)
+            self.assertIsNotNone(next(stream.decode(video=0), None))
+        self.assertFalse(self.errors)
+        with patch("dither.camera.devices", return_value=[]):
+            w.vcam_btn.click()
+            self.wait_for(lambda: bool(self.errors))
+            self.assertIn("not registered", self.errors[-1])
+            self.assertIsNone(bar.virtual)
+        w.landing()
+        self.assertIsNone(bar.cap)
+
+    def test_custom_input_and_history(self):
+        w = self.window
+        w.open_file(Path(__file__).parent / "chelsea.png")
+        self.wait_for(lambda: w.source is not None)
+        w.panel.controls["style"][3].click()
+        field = w.panel.controls["custom"][0]
+        field.setFocus()
+        field.selectAll()
+        QTest.keyClicks(field, "010 OASIS")
+        QTest.keyClick(field, Qt.Key_Return)
+        self.wait_for(lambda: not w.debounce.isActive() and not w.busy)
+        self.assertEqual(w.s.custom, "010 OASIS")
+        w.change_mode(True)
+        self.wait_for(lambda: not w.busy)
+        self.assertEqual(w.s.style, "Precision")
+        w.change_mode(False)
+        self.wait_for(lambda: not w.busy)
+        self.assertEqual((w.s.style, field.text()), ("Custom", "010 OASIS"))
+        self.assertFalse(self.errors)
+
+    def test_export_pause_abort_and_source_guard(self):
+        w = self.window
+        path = self.home / "test.mp4"
+        film(path)
+        w.open_file(path)
+        self.wait_for(lambda: w.source is not None)
+        dst = self.home / "current.mp4"
+        dst.write_bytes(b"keep")
+        gate = threading.Event()
+        began = threading.Event()
+
+        def export(dest, src, s, opts, report, check):
+            began.set()
+            gate.wait(2)
+            check()
+            return export_movie(dest, src, s, Encode(encoder="CPU"), report, check)
+
+        with (
+            patch("dither.jobs.export_movie", side_effect=export),
+            patch("dither.studio.ExportDialog.exec", return_value=1),
+            patch(
+                "dither.studio.QFileDialog.getSaveFileName", return_value=(str(dst), "")
+            ),
+        ):
+            w.export()
+            self.wait_for(began.is_set)
+            w.pause_export()
+            gate.set()
+            w.open_file(Path(__file__).parent / "chelsea.png")
+            self.assertEqual(w.path, path)
+            self.assertTrue(w.jobs.paused.is_set())
+            self.assertIn("cancel", self.errors[-1])
+            w.jobs.abort.set()
+            self.wait_for(lambda: not w.jobs.exporting)
+            self.assertEqual(dst.read_bytes(), b"keep")

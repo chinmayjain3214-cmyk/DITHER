@@ -1,3 +1,59 @@
+# DITHER 1.0.0 verification report
+
+Local Windows x64 release candidate. Host configuration was Windows 11 build 26200, Core i5-13420H, 16 GB RAM, Intel UHD, RTX 2050 4 GB and NVIDIA driver 546.18. The prior report is preserved below. All results in this section refer to the 1.0.0 implementation.
+
+## Acceptance summary
+
+- **33 tests passed in 12.113 seconds** in the final unittest run. None skipped. Ruff format and lint passed, and pip check found no broken requirements. InvalidDataError and ValueError were deliberately exercised by broken movie and image tests. OpenCV 5 emitted a detector target warning. The face and person outputs passed independent assertions.
+- **25 native screen states** captured in qa/v1, including Simple and Advanced landing, narrow windows, loading, progress, both editors, original comparison, fullscreen, phone wallpaper, export, preferences, error and live fixtures. See [the captured list](qa/v1/passed.json). Native, offscreen and high-scale reviews led to keyboard navigation fixes, a narrow camera layout, a loading animation, a clear save state and corrected export descriptions. The small-window runs included 800 × 540 landing and 812 × 540 simulated camera views.
+- Simple first launch, persisted mode, switching while loading, repeated changes with retained source and history, custom typing, export guard, PNG pixel equality, MP4 byte equality, single in-flight encode, cancellation, retry, pause, abort, interrupted writes and dead-session cleanup were exercised. Simulated insufficient storage preserved the previous file. A locked active session survived the cleanup scan.
+- Coverage includes a 1 × 1 source, portrait, cat, coloured skyline, gradients, geometric test patterns, animated landscape, scrolling game-style scene, malformed files, EXIF orientation, CPU fallback, OpenCL parity, geometry, masks, still formats and all movie formats. A hard cut resets history. Tests cover short manual correction replay and a textured selection returning at a new position after a two-frame obstruction. These examples do not establish general object identity.
+- The engine and the experience coordinator are shared. Interactive image saves use exact pixels when available. A separate large-source exercise opened the earlier 7680 × 4320 test export in Simple. The 1800 × 1012 proxy appeared in 0.852 s. Saving took 0.928 s. Every full-size RGBA byte matched a fresh independent render. The validation process peaked at 1078 MiB while holding the input, saved image and reference. See [large.json](qa/v1/large.json).
+
+## Render comparisons
+
+Both versions used the same two input files. The old outputs are saved under qa/v1 as astronaut-090.png and chelsea-090.png. The automatic 1.0.0 results are in examples/v1. For measurement, each source and result was area-resized to 64 × 64. MAE is mean absolute RGB channel error on a 0–255 scale. Edge correlation compares Sobel magnitude. See [acceptance.json](qa/v1/acceptance.json).
+
+| Image and automatic settings | RGB correlation | Edge correlation | MAE | Mean output channel |
+| --- | ---: | ---: | ---: | ---: |
+| NASA portrait 0.9.0 | 0.9456 | 0.9199 | 79.03 | 35.60 |
+| NASA portrait 1.0.0 | 0.9945 | 0.9899 | 37.98 | 77.16 |
+| Chelsea 0.9.0 | 0.7702 | 0.6126 | 74.22 | 41.09 |
+| Chelsea 1.0.0 | 0.9629 | 0.8574 | 39.90 | 75.40 |
+
+The sources averaged 114.60 and 115.30 respectively. Small-scale structure and midtones improved. Character gaps still reduce brightness. Compared several cell intensities and inspected faces, fur, glyph boundaries, moving outlines and bright or dark regions. The portrait selected a 128 × 74 actual grid and the cat 113 × 43. These are two test cases, not a general perceptual score.
+
+## Timing and memory
+
+The [benchmark log](qa/v1/results.json) records engine throughput on pre-generated 720p motion with local models enabled. The cold device benchmark initializes OpenCL synchronously. Desktop media loading can start on CPU while it initializes. Times vary with device state and contention.
+
+| Measurement | Observed |
+| --- | --- |
+| 100 warm 720p Performance frames, CPU | 73.96 fps, median 12.88 ms, p95 21.97 ms |
+| Same input, RTX 2050 matching | 85.49 fps, median 11.15 ms, p95 19.76 ms |
+| First synchronous OpenCL render | 2619.61 ms |
+| Warm 3840 × 2160 Ultra renders | 38.31–39.74 ms |
+| Warm 7680 × 4320 Ultra renders | 116.24–122.89 ms |
+| 8K PNG including render from the 512-square fixture | 0.927 s, reopened at target size, process peak 455.9 MiB |
+| Stationary noise, mean cells changing between frames | 10.13% independent, 0.05% with stabilization |
+| CPU VFR transcode, 384 × 216, 120 seconds | 2,880 frames in 16.52 s, duration 120.020833 s, sampled working set 420.1–432.5 MiB |
+| CPU VFR transcode, 384 × 216, 600 seconds | 14,400 frames in 85.81 s, duration 600.020833 s, sampled working set 316.8–356.4 MiB |
+
+The 720p warm render rates in this run were below the earlier 0.9.0 measurements. The 120-second transcode was faster. These are single-machine samples. The ten-minute run followed other fixture work in the same process. It compared all 28,126 AAC packets byte for byte and their timestamps rounded to 10 microseconds. The 48-picture VFR regression also decoded MP4, WebM and GIF, checked alternating intervals, tested 12 fps resampling and verified audio impulse placement within 40 ms on both audio formats. Preview PCM seek tests located markers within 1 ms. A five-block silent WinMM probe succeeded. UI verification mutes its own playback. Audible device latency still needs listening tests.
+
+Quick Sync encoded the 720p motion sample and the automatic 960 × 540 orbit MP4. The orbit decoded to 144 pictures over 6 seconds. Inspected pictures 0, 48 and 96. The game-style fixture added a fast pan, lighting change, two crossing vehicles, fine lines and an abrupt scene transition. It decoded to 120 frames at 768 × 432 and 30 fps. Inspected six frames including both sides of the cut. Small overlay text and low-contrast vehicles in the bright section remain less distinct. The camera fixture uses only generated or prerecorded local inputs.
+
+## Camera and package boundaries
+
+- [motion.json](qa/v1/motion.json) records 150 warm synthetic frames at 1280 × 720 with a nominal 30 Hz source. Both modes of computation delivered 30.05 fps over the measured interval. Median / p95 time from fixture dequeue to UI delivery was 15.91 / 23.91 ms on CPU and 17.23 / 24.02 ms with GPU enabled. The GPU may still be starting on early frames. No sensor, physical driver, screen scan-out or receiver delay is included.
+- Mocked camera tests cover missing devices, explicit activation, release, mirror, device change, snapshot, recording indicator, retaining a recording during experience changes, playable silent MP4, missing virtual registration, disconnection and cleanup. No recording or broadcasting started automatically.
+- The real unregistered x64 DirectShow filter in a local graph reported four red and one blue sample during six synthetic publications. The camera installer was compiled. No physical webcam was opened, no microphone was captured and no machine-level registration was performed. Client discovery, physical operation, real latency and virtual-device installation and removal remain open.
+- The standalone executable passed all 25 UI checks at Qt scale factors 1.0 and 1.6 from another working directory. The first preview after import took 0.373 and 0.348 seconds respectively. The installed copy passed the same checks with a 0.321 s first preview. Each first result used CPU. These times exclude app startup.
+- The 1.0.0 per-user installer returned zero in an isolated D drive folder. It created the Start shortcut and displayed version 1.0.0. All 439 payload files matched their staged SHA-256 values. The installed executable and uninstaller both returned zero. The test directory, shortcut and both generated registry keys were absent after removal. The portable ZIP passed integrity checks for 551 entries, and all 439 files matched the staged tree byte for byte.
+- Unpacked size decreased from 366,139,852 to 304,376,821 bytes. The redundant OpenCV video plug-in and software OpenGL fallback were excluded. OpenCV reported its DirectShow backend is built in. The packaged fonts, weights, icon, kernel, CPU library and notices were inventoried. All prior 0.9.0 package checksums still match. See [production.json](qa/v1/production.json), [the release checklist](REQUIREMENTS.md) and [remaining limits](KNOWN_ISSUES.md).
+
+---
+
 # Verification report • 0.9.0
 
 Host captured on December 26–27, 2026 local time. Windows 11 Home Single Language x64 build 26200, Core i5-13420H, 8 cores / 12 threads, 16 GB RAM, Intel UHD and NVIDIA GeForce RTX 2050 4 GB with driver 546.18. Hardware was read from Windows. Camera enumeration found ACER HD User Facing. Core tests used no physical camera frames.

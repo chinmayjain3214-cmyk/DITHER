@@ -1,8 +1,36 @@
-# DITHER release checklist
+# DITHER 1.0.0 acceptance checklist
+
+Checked items have local implementation and test evidence. Open boxes identify validation that still requires hardware, another environment or the software owner's release decision. The historical audit follows for comparison.
+
+| Scope | Verified on this host | Open qualification |
+| --- | --- | --- |
+| Original 1–4 | [x] Windows desktop, offline pipeline, self-contained fonts and inference assets, CPU fallback | [ ] Fresh machine |
+| 5.1–5.7 | [x] Measured character geometry, patch scoring, source colour, tone, backgrounds, pure and hybrid. Aspect, RGB, proxy and edge cases passed. | Darkening remains with sparse glyphs |
+| 6.1–6.4 | [x] Person and face inference, saliency, positive and negative masks, time corrections, motion and cut tests, short seek and reappearance tests | [ ] Extended occlusion and identity under drastic changes |
+| 7 | [x] Four styles, typography, custom text entry, two fonts, spacing, weights and Unicode grid | Font coverage varies |
+| 8 | [x] VFR seek/step, duration-aware playback, preview sound, first-track AAC passthrough and Opus conversion, frame rate override, MP4, GIF, WebM, cancellation | [ ] Long-play device latency, exotic layouts |
+| 9 | [x] Camera controls, mirror, switching, simulated disconnect, snapshots and decoded silent recordings | [ ] Physical device and sustained live latency |
+| 10 | [x] x64 filter packaged, missing registration handled, Windows graph received real synthetic frames | [ ] Elevated install, client discovery, compatibility and removal |
+| 11–12 | [x] Sizing, fit/fill, placement, 8K PNG, five still and three movie formats, validation and atomic writes | Codec and RAM limits apply |
+| 13–14 | [x] Monochrome responsive landing, trefoil, shortcuts, comparison, masks, profiles, manual settings, presets, undo and redo | [ ] Mixed-monitor scaling |
+| 15–16 | [x] GPU and CPU render parity, hardware encode fallback, background warmup, privacy preferences, recovery, storage and interruption tests | [ ] NVENC on a compatible driver, AMD and integrated-only hosts |
+| 17–23 | [x] Benchmarks, QA evidence, source, release instructions, standalone build and installers | [ ] Clean-machine testing, signing and distribution review |
+| Continuation 2 | [x] Simple default, local preference, exact captions, keyboard and animated two-state selector | |
+| 3.1 | [x] Direct source-size PNG, hidden technical controls, original divider, fullscreen, opening and saving | |
+| 3.2 | [x] Automatic sampling, progress, time estimate, cancel, retry, review, seek, copy without re-encoding, cleanup and lock protection | Scratch space required |
+| 3.3 | [x] Explicit single-click start, automatic rate adaptation, indicators, device switching and independent opt-in outputs with fixtures | [ ] Physical and registered testing as above |
+| 4 | [x] Three reduced trial renders, face and object weighting, motion pairs, scene and hardware features, live budget | Results depend on media |
+| 5–7 | [x] Shared engine, automatic and manual settings, history, loading transitions and single queued movie across rapid changes | |
+| 8–10 | [x] Side-by-side render review, 25 UI captures, malformed inputs, low storage, noise, fallback and long movie tests | [ ] Cross-machine validation as above |
+| 11–13 | [x] Separate versioned build, documentation, asset and dependency inventory, production runtime and release artifacts | [ ] External distribution clearance |
+
+See TESTING.md for measurements and package checks. The open gates prevent a claim of full acceptance.
+
+---
 
 ## Audit at 365e1a0 (0.9.0)
 
-The running production application passed its 13-state smoke test. All 19 existing tests passed and pip reported consistent dependencies. Review included source, native kernels, tests, packaging and screenshots. No TODO markers or dummy processing were found. The principal outstanding items were functional gaps. Checkmarks below describe baseline coverage. Open items must be retested for the new build.
+The running production application passed its 13-state smoke test. All 19 existing tests passed and pip reported consistent dependencies. Review included source, native kernels, tests, packaging and screenshots. No TODO markers or dummy processing were found. The principal outstanding items were functional gaps. Checkmarks below describe baseline coverage. These rows record the starting state. See the table above for current results.
 
 | Requirement | Baseline evidence or gap |
 | --- | --- |

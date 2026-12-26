@@ -1,0 +1,45 @@
+{
+  "production1": {
+    "screens": 25,
+    "first_preview": {
+      "seconds": 0.373,
+      "device": "CPU"
+    }
+  },
+  "production1-hidpi": {
+    "screens": 25,
+    "first_preview": {
+      "seconds": 0.348,
+      "device": "CPU"
+    }
+  },
+  "setupMedia1": {
+    "screens": 25,
+    "first_preview": {
+      "seconds": 0.321,
+      "device": "CPU"
+    }
+  },
+  "installer": {
+    "setup_exit": 0,
+    "installed_exit": 0,
+    "uninstall_exit": 0,
+    "matched_files": 439,
+    "removed": [
+      "program folder",
+      "shortcut",
+      "application and uninstall registry keys"
+    ]
+  },
+  "portable": {
+    "entries": 551,
+    "matched_files": 439
+  },
+  "unpacked_bytes": 304376821,
+  "prior_unpacked_bytes": 366139852,
+  "directshow_unregistered": {
+    "published": 6,
+    "red_samples": 4,
+    "blue_samples": 1
+  }
+}
