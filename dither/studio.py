@@ -503,13 +503,7 @@ class Studio(Experiences, QMainWindow):
         self.loading = True
         self.panel.setEnabled(False)
         if self.simple and self.mode == "Video":
-            self.prepare_row.show()
-            self.convert_bar.show()
-            self.convert_bar.setRange(0, 0)
-            self.cancel_movie.show()
-            self.cancel_movie.setEnabled(True)
-            self.retry_movie.hide()
-            self.prepare_text.setText("Analyzing video…")
+            self.analysis_progress()
         self.draw("load", path)
 
     def dimensions(self):
@@ -530,6 +524,8 @@ class Studio(Experiences, QMainWindow):
         )
         self.simple_mode.setEnabled(not self.jobs.exporting)
         self.lightbar.sync()
+        if self.mode == "Camera" and self.simple:
+            self.live_controls()
         self.split_btn.setEnabled(self.source is not None)
 
     def apply(self, settings, key=None):

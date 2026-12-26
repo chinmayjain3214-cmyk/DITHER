@@ -158,6 +158,8 @@ class SimpleHeader(QWidget):
         self.title.setToolTip(self.title.text())
         self.save.setText(" Save " + h.mode)
         self.save.setVisible(not live)
+        self.save.setAccessibleName(self.save.text().strip())
+        self.another.setAccessibleName(self.another.text().strip())
         self.save.setEnabled(
             h.source is not None
             and not h.jobs.exporting
@@ -298,6 +300,8 @@ class Experiences:
         )
         self.rec_btn.setIcon(icon("stop" if b.rec else "record"))
         self.vcam_btn.setIcon(icon("stop" if b.virtual else "video"))
+        for control in (self.flip_cam, self.rec_btn, self.vcam_btn):
+            control.setAccessibleName(control.text().strip())
 
     def change_mode(self, simple):
         if self.jobs.exporting:
@@ -322,6 +326,12 @@ class Experiences:
         self.canvas.fit()
         self.split_btn.setChecked(False)
         prev = self.s
+        if self.loading:
+            self.layout_mode()
+            self.refresh()
+            if self.mode == "Video":
+                self.analysis_progress()
+            return
         if simple:
             self.manual = (self.s, self.back, self.forward)
             self.back, self.forward = [], []
@@ -334,10 +344,6 @@ class Experiences:
             self.fresh = True
         self.layout_mode()
         self.refresh()
-        if self.loading:
-            if self.mode == "Video":
-                self.prepare_row.setVisible(simple)
-            return
         if self.source is None:
             return
         if self.mode == "Video":
@@ -358,6 +364,15 @@ class Experiences:
             self.canvas.fit()
             self.draw("redraw")
         self.save_timer.start()
+
+    def analysis_progress(self):
+        self.prepare_row.setVisible(self.simple)
+        self.convert_bar.show()
+        self.convert_bar.setRange(0, 0)
+        self.cancel_movie.show()
+        self.cancel_movie.setEnabled(True)
+        self.retry_movie.hide()
+        self.prepare_text.setText("Analyzing video…")
 
     def ensure_movie(self):
         if self.mode != "Video" or self.source is None or self.automatic is None:

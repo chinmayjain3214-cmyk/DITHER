@@ -385,6 +385,7 @@ class ExportDialog(QDialog):
         msg = {
             "TXT": "UTF-8 character grid only. Colours and spacing styles are lost.",
             "SVG": "Vector glyphs and cell fills. Dense grids can produce large files.",
+            "MP4": "Source timing keeps variable frame intervals. Compatible AAC is copied. Other sound is converted to stereo AAC.",
             "GIF": "Limited palette and 10 ms timing. GIF is silent.",
             "JPEG": "Lossy compression. Requires an opaque background.",
             "PNG": "Lossless rendering. Compression affects file size and encoding time.",

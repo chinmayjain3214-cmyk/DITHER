@@ -10,6 +10,7 @@ import numpy as np
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QImage
 
+from .backend import warm_gpu
 from .engine import Renderer, sample
 from .stills import export_image, read_image, save_png
 from .temporary import Draft, collect_abandoned, save_copy
@@ -63,6 +64,8 @@ class Jobs(QObject):
         self.renderer = Renderer()
 
     def submit(self, mode, source, s, action="redraw", seek=None, limit=1800):
+        if s.gpu:
+            warm_gpu()
         self.generation += 1
         key = self.generation
         if self.last:
@@ -70,6 +73,27 @@ class Jobs(QObject):
         self.last = self.preview_pool.submit(
             self.render, key, mode, source, s, action, seek, limit
         )
+
+    def retrace(self, s, check):
+        reader = self.reader
+        target = reader.time
+        begin = next(
+            (t for t, regions in reversed(s.corrections) if t <= target + 0.0001), None
+        )
+        if begin is None or not s.at_time(target).regions or target - begin < 0.0001:
+            return False
+        if (target - begin) * reader.fps > 96:
+            return False
+        self.renderer.signature = None
+        frame = reader.read(begin, check=check)
+        for _ in range(96):
+            if frame is None or reader.time >= target - 0.0001:
+                return frame is not None
+            check()
+            self.renderer.track_only(frame, s.at_time(reader.time))
+            frame = reader.read(check=check)
+        reader.read(target, check=check)
+        return False
 
     def render(self, key, mode, src, s, action, seek, limit):
         def check():
@@ -127,10 +151,16 @@ class Jobs(QObject):
             h, w = src.shape[:2]
             wh = s.target(w, h)
             factor = min(1, limit / max(wh))
+            replayed = (
+                mode == "Video"
+                and action in ("seek", "redraw", "auto")
+                and bool(s.corrections)
+                and self.retrace(s, check)
+            )
             result = self.renderer.render(
                 src,
                 s.at_time(self.reader.time) if self.reader else s,
-                action in ("step", "live"),
+                replayed or action in ("step", "live"),
                 check,
                 limit,
             )

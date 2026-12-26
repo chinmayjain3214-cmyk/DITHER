@@ -1,7 +1,9 @@
 import ctypes
 import json
+import logging
 import os
 import sys
+import tempfile
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -12,6 +14,9 @@ HOME = Path(
         "DITHER_HOME", Path(os.getenv("LOCALAPPDATA", Path.home())) / "Dither"
     )
 )
+if "--verify" in sys.argv and "DITHER_HOME" not in os.environ:
+    HOME = Path(sys.argv[sys.argv.index("--verify") + 1]) / "test-profile"
+
 STYLES = ("Precision", "Classic", "Braille", "Custom")
 PROFILES = ("Performance", "Balanced", "Ultra")
 SIZES = [
@@ -131,6 +136,20 @@ class Store:
             pass
 
     def save(self):
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, ensure_ascii=False), "utf8")
-        os.replace(tmp, self.path)
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=self.path.parent, delete=False
+            ) as stream:
+                tmp = Path(stream.name)
+                json.dump(self.data, stream, ensure_ascii=False)
+            os.replace(tmp, self.path)
+        except OSError:
+            logging.warning(
+                "Unable to write preferences. Check disk space and folder permissions."
+            )
+            if tmp:
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass

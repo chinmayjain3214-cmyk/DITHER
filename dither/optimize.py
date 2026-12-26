@@ -144,14 +144,14 @@ def candidates(wh, s, f, live, movie):
         denoise=bounded(6 + 43 * noise, 6, 55),
         stability=bounded(83 + 9 * noise - 54 * f.motion - 10 * complexity, 27, 94),
         background="Source",
-        intensity=bounded(30 + 12 * shadow + f.chroma * 0.07 - 6 * complexity, 23, 47),
+        intensity=bounded(43 + 9 * shadow + f.chroma * 0.06 - 5 * complexity, 36, 53),
     )
     yield base
     yield replace(
         base,
         columns=bounded(cols * 1.22, 12, 1280),
         weight=min(800, base.weight + 38),
-        intensity=min(50, base.intensity + 7),
+        intensity=min(56, base.intensity + 7),
         gamma=max(90, base.gamma - 4),
     )
     yield replace(

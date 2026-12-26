@@ -14,8 +14,9 @@ Setup builds a local environment, installs requirements.txt, builds native/rende
     .\tools\check.ps1
     .\.venv\Scripts\python.exe -m tools.benchmark
     .\.venv\Scripts\python.exe -m tools.orbit
+    .\.venv\Scripts\python.exe -m tools.acceptance
 
-The first command runs regressions, generates local fixtures and launches the UI briefly. Screenshots are written under qa/desktop. The second command benchmarks synthetic and licensed inputs including a two-minute movie. The third builds the original ringed-planet test scene and renders its still and six-second video. Use an empty dedicated folder for verification artifacts. No physical camera is opened by these commands.
+The first command runs regressions, generates local fixtures and launches the UI briefly. Screenshots are written under qa/v1. The second command benchmarks synthetic and licensed inputs including a two-minute movie. The third builds the original ringed-planet test scene and renders its still and six-second video. The fourth measures the automatic portrait and cat results, renders the automatic orbit sample when the source exists, and checks ten minutes of VFR media with 48 kHz AAC. It compares the saved 0.9.0 reference files when available. Generated QA and sample files use fixed filenames. Run in a clean checkout to keep earlier evidence intact. No physical camera is opened by these commands.
 
 To repeat the unregistered DirectShow loopback, close all virtual-camera applications first on a clean test machine without other Unity Capture senders or devices. Run .\tools\check_camera.ps1. It uses the downloaded DLL by absolute path in a temporary graph. It never invokes regsvr32.
 
@@ -23,8 +24,8 @@ To repeat the unregistered DirectShow loopback, close all virtual-camera applica
 
     .\.venv\Scripts\python.exe tools\package.py
 
-PyInstaller rebuilds dist/DITHER. Keep unrelated files outside this generated directory. The packaging step gathers legal notices, compiles two Unicode NSIS installers, writes the portable ZIP and creates release/SHA256SUMS.txt. Options --freeze-only and --installer-only split those stages. The old frozen directory is replaced on rebuild. Qt and FFmpeg remain replaceable DLLs. No signing certificate is configured.
+PyInstaller reads DITHER-release.spec and rebuilds dist-v1/DITHER. The older dist/DITHER remains untouched. Keep unrelated files outside this generated directory. The packaging step gathers legal notices, compiles two Unicode NSIS installers, writes the portable ZIP and creates release/SHA256SUMS-1.0.0.txt. Options --freeze-only and --installer-only split those stages. Rebuilding replaces only the current generated dist-v1/DITHER tree. Qt and FFmpeg remain replaceable DLLs. No signing certificate is configured.
 
-To test the frozen executable in isolation, create a fresh directory with portrait.png from tests/astronaut.png and input.mp4 from qa/desktop. Set DITHER_HOME to a temporary settings directory. Run DITHER.exe --verify followed by the full fixture directory path. The runner writes screenshots, still.png, converted.mp4 and passed.json there. It opens no physical camera. For normal use run dist\DITHER\DITHER.exe with no flags or pass one local media path.
+To test the frozen executable in isolation, create a fresh directory with portrait.png from tests/astronaut.png and input.mp4 from qa/v1. Set DITHER_HOME to a temporary settings directory. Run DITHER.exe --verify followed by the full fixture directory path. The runner writes screenshots, still.png, converted.mp4 and passed.json there. It opens no physical camera. For normal use run dist-v1\DITHER\DITHER.exe with no flags or pass one local media path.
 
 The optional DITHER Camera installer needs administrator rights. It targets x64 DirectShow. Close camera clients and uninstall it separately in Installed apps. The studio installer is per-user. See KNOWN_ISSUES.md for outstanding checks.

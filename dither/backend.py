@@ -86,6 +86,7 @@ class OpenCL:
             if size > capacity:
                 if buf:
                     self.call("ReleaseMemObject", buf)
+                    del self.buffers[i]
                 buf = self.create("Buffer", self.ctx, C.c_ulonglong(1), sz(size), None)
                 self.handles.pop()
                 self.buffers[i] = (buf, size)
@@ -140,6 +141,26 @@ class OpenCL:
 _device = None
 _failed = False
 _lock = threading.Lock()
+_warmup = None
+
+
+def warm_gpu():
+    """Start the driver once on first media use, without delaying a preview."""
+    global _warmup
+
+    def initialize():
+        global _device, _failed
+        with _lock:
+            if _failed or _device is not None:
+                return
+            try:
+                _device = OpenCL()
+            except Exception:
+                logging.exception("GPU unavailable. Switched to CPU.")
+                _failed = True
+
+    if _warmup is None and _device is None and not _failed:
+        _warmup = pool.submit(initialize)
 
 
 def match(rgb, lum, mask, features, prev, params, gpu):
@@ -147,7 +168,7 @@ def match(rgb, lum, mask, features, prev, params, gpu):
     out = np.empty((*mask.shape, 12), np.uint8)
     arrays = [rgb, lum, mask, features, prev, params, out]
     assert all(a.flags.c_contiguous for a in arrays)
-    if gpu and not _failed:
+    if gpu and not _failed and (_warmup is None or _warmup.done()):
         with _lock:
             try:
                 if _device is None:

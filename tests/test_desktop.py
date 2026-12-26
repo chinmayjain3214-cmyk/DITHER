@@ -153,6 +153,8 @@ class DesktopTests(TestCase):
         self.assertTrue(w.simple)
         self.assertEqual(Store().data["experience"], "Simple")
         w.open_file(Path(__file__).parent / "astronaut.png")
+        w.change_mode(False)
+        w.change_mode(True)
         self.wait_for(lambda: w.source is not None)
         src, art, auto = w.source, w.pixels.copy(), w.s
         self.assertTrue(w.panel.isHidden() and w.lightbar.save.isEnabled())

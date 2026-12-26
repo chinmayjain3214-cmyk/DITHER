@@ -1,6 +1,7 @@
 [
   "landing",
   "landing-advanced",
+  "landing-small",
   "simple-loading",
   "simple-image",
   "simple-compare",
@@ -9,6 +10,8 @@
   "simple-converting",
   "simple-video",
   "simple-camera-simulated",
+  "simple-live-small",
+  "advanced-live-small",
   "preferences",
   "image",
   "comparison",

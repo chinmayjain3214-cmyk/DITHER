@@ -74,6 +74,38 @@ class Vision:
         self.old = self.mask = self.people = self.faces = None
         self.net = self.face = None
         self.disabled = False
+        self.anchor = None
+
+    def remember(self, gray):
+        self.anchor = None
+        x, y, w, h = cv.boundingRect(np.uint8(self.mask > 0.5))
+        # A distinctive patch with border context can re-anchor a displaced
+        # selection. Large, tiny and featureless masks stay on optical flow.
+        if w * h > gray.size * 0.48 or min(w, h) < 5:
+            return
+        left, top = max(0, x - 6), max(0, y - 6)
+        patch = gray[top : y + h + 6, left : x + w + 6]
+        if patch.std() > 13:
+            self.anchor = (patch.copy(), left, top, self.mask.copy())
+
+    def reacquire(self, gray):
+        if self.anchor is None:
+            return
+        patch, x, y, original = self.anchor
+        confidence = cv.matchTemplate(gray, patch, cv.TM_CCOEFF_NORMED)
+        _, peak, _, (u, v) = cv.minMaxLoc(confidence)
+        if peak < 0.86:
+            return
+        # Repeated structures are ambiguous. Keep the flow estimate there.
+        dy, dx = max(2, patch.shape[0] // 3), max(2, patch.shape[1] // 3)
+        confidence[max(0, v - dy) : v + dy + 1, max(0, u - dx) : u + dx + 1] = -1
+        if confidence.max() > peak - 0.065:
+            return
+        mapped = cv.warpAffine(
+            original, np.float32([[1, 0, u - x], [0, 1, v - y]]), gray.shape[::-1]
+        )
+        if np.abs(mapped - self.mask).sum() > 0.1 * original.sum():
+            self.mask = mapped
 
     def detect(self, rgb):
         h, w = rgb.shape[:2]
@@ -150,6 +182,9 @@ class Vision:
         if s.regions:
             if self.mask is None:
                 self.mask = manual_regions(rgb, s.regions)
+                self.remember(gray)
+            elif maps is not None:
+                self.reacquire(gray)
             m = self.mask
         else:
             if (

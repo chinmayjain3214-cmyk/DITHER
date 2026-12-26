@@ -52,9 +52,22 @@ def verify(app, window, folder):
     window.home.selector.group.button(1).click()
     wait(lambda: abs(window.home.selector.pos - 1) < 0.001)
     shot("landing-advanced")
+    window.resize(800, 540)
+    shot("landing-small")
+    window.resize(1300, 705)
     window.home.selector.group.button(0).click()
+    first_open = time.perf_counter()
     window.open_file(folder / "portrait.png")
     shot("simple-loading")
+    wait(lambda: window.source is not None)
+    (folder / "first-preview.json").write_text(
+        json.dumps(
+            {
+                "seconds": round(time.perf_counter() - first_open, 3),
+                "device": window.device.text(),
+            }
+        )
+    )
     wait(
         lambda: (
             window.source is not None
@@ -125,6 +138,13 @@ def verify(app, window, folder):
         wait(lambda: window.pixels is not None)
         assert not window.camera_bar.rec and not window.camera_bar.virtual
         shot("simple-camera-simulated")
+        window.resize(812, 540)
+        shot("simple-live-small")
+        window.change_mode(False)
+        wait(lambda: window.camera_bar.frames > 1)
+        shot("advanced-live-small")
+        window.resize(1300, 705)
+        window.change_mode(True)
         window.landing()
     finally:
         live_ui.devices, live_ui.Capture = previous

@@ -145,6 +145,15 @@ def process(rgba, mask, s):
         lum = cv.addWeighted(
             lum, 1 + amount, cv.GaussianBlur(lum, (5, 5), 1.2), -amount, 0
         )
+    if s.color != "Original" and s.background in ("Source", "Adaptive"):
+        # Keep source-derived fills consistent with the selected ink.
+        rgb = cv.cvtColor(lum, cv.COLOR_GRAY2RGB)
+        if s.color == "Custom":
+            rgb = np.uint8(
+                rgb.astype(np.float32)
+                * np.float32(ImageColor.getrgb(s.foreground)[:3])
+                / 255
+            )
     out = cv.cvtColor(rgb, cv.COLOR_RGB2RGBA)
     out[:, :, 3] = rgba[:, :, 3]
     return out, lum
@@ -155,6 +164,18 @@ class Renderer:
         self.vision = Vision()
         self.history = None
         self.signature = None
+
+    def track_only(self, source, s):
+        """Reconstruct manual motion on a seek without matching or painting glyphs."""
+        w, h = s.target(*source.shape[:2][::-1])
+        cw, ch, _ = metrics(s, w)
+        cols, rows = ceil(w / cw), ceil(h / ch)
+        check_memory(w, h, rows, cols, cw, ch, s, 1800)
+        rgba, _ = sample(source, (w, h), s, (4 * cols, 4 * rows, 4 / cw, 4 / ch))
+        key = (repr(s), rows, cols)
+        self.vision.analyze(rgba, rows, cols, s, self.signature == key, w / h)
+        self.signature = key
+        self.history = None
 
     def render(self, source, s, temporal=False, check=lambda: None, preview=0):
         if source.dtype != np.uint8 or source.ndim != 3 or source.shape[-1] != 4:

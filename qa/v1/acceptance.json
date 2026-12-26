@@ -1,0 +1,79 @@
+{
+  "astronaut 0.9": {
+    "rgb_corr": 0.9456,
+    "edge_corr": 0.9199,
+    "mean_source": 114.6,
+    "mean_output": 35.6,
+    "mae": 79.03
+  },
+  "astronaut 1.0": {
+    "rgb_corr": 0.9945,
+    "edge_corr": 0.9899,
+    "mean_source": 114.6,
+    "mean_output": 77.16,
+    "mae": 37.98,
+    "columns": 150,
+    "grid": [
+      128,
+      74
+    ],
+    "fill": 50
+  },
+  "chelsea 0.9": {
+    "rgb_corr": 0.7702,
+    "edge_corr": 0.6126,
+    "mean_source": 115.3,
+    "mean_output": 41.09,
+    "mae": 74.22
+  },
+  "chelsea 1.0": {
+    "rgb_corr": 0.9629,
+    "edge_corr": 0.8574,
+    "mean_source": 115.3,
+    "mean_output": 75.4,
+    "mae": 39.9,
+    "columns": 131,
+    "grid": [
+      113,
+      43
+    ],
+    "fill": 50
+  },
+  "Orbit": {
+    "frames": 144,
+    "seconds": 6.0,
+    "codec": "h264_qsv",
+    "columns": 179,
+    "stability": 76
+  },
+  "600s VFR": {
+    "frames": 14400,
+    "codec": "libx264",
+    "seconds": 85.81,
+    "duration": 600.020833,
+    "aac_packets": 28126,
+    "rss_mib": [
+      343.8,
+      356.4,
+      319.0,
+      319.3,
+      319.3,
+      319.4,
+      320.3,
+      320.5,
+      320.4,
+      320.5,
+      321.4,
+      320.6,
+      320.7,
+      320.8,
+      320.9,
+      321.0,
+      321.0,
+      321.2,
+      321.6,
+      321.7,
+      316.8
+    ]
+  }
+}

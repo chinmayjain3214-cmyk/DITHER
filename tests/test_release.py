@@ -94,3 +94,48 @@ class ReleaseTests(unittest.TestCase):
         for src in (a[:8, :7], a[:200, :90], a[:20, :42], a[:1, :1]):
             result = Renderer().render(src, choose(src, self.s))
             self.assertEqual(result.pixels.shape, src.shape)
+
+    def test_reacquire_after_occlusion(self):
+        from dither.vision import Vision
+
+        v = Vision()
+        self.s.regions = [[0.15, 0.3, 0.35, 0.5, True]]
+        scene = np.zeros((208, 208, 4), np.uint8)
+        patch = np.random.default_rng(12).integers(10, 246, (42, 42, 3), dtype=np.uint8)
+
+        def observe(x):
+            scene[:] = 0
+            if x is not None:
+                scene[62:104, x : x + 42, :3] = patch
+            return v.analyze(scene, 208, 208, self.s, True)[0]
+
+        observe(31)
+        observe(37)
+        observe(None)
+        observe(None)
+        mask = observe(101)
+        self.assertGreater(mask[84, 122], 230)
+        self.assertLess(mask[84, 52], 10)
+
+    def test_seek_mask_replay(self):
+        from dither.jobs import Jobs
+
+        src = self.base / "tracked.mp4"
+        film(src)
+        j = Jobs()
+        self.addCleanup(j.shutdown)
+        j.reader = Reader(src)
+        self.s.corrections = [[0, [[0.05, 0.22, 0.32, 0.7, True]]]]
+        fr = j.reader.read(0.70)
+        at = j.reader.time
+        self.assertTrue(j.retrace(self.s, lambda: None))
+        self.assertAlmostEqual(j.reader.time, at)
+        mask = j.renderer.render(fr, self.s.at_time(at), True).cells[:, :, 10]
+        self.assertGreater(np.where(mask > 128)[1].mean() / mask.shape[1], 0.31)
+
+    def test_source_fill_grayscale(self):
+        self.s.background = "Source"
+        self.s.color = "Grayscale"
+        for self.s.mode in ("Hybrid", "Pure ASCII"):
+            art = Renderer().render(city(), self.s).pixels
+            np.testing.assert_array_equal(art[:, :, 0], art[:, :, 2])

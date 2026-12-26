@@ -137,11 +137,14 @@ class CameraBar(QWidget):
             self.stop()
             return
         self.host.stop_play()
+        if self.inputs.currentData() is None:
+            return
         self.cap = Capture(self.inputs.currentData(), *self.config())
         self.controls(False)
         self.start.setText("Stop camera")
         self.start.setIcon(icon("stop"))
         self.host.canvas.hint = "Starting camera…"
+        self.host.live_controls()
         self.host.canvas.update()
         self.host.message("CAMERA ON")
         self.tic = time.monotonic()

@@ -1,27 +1,37 @@
-# DITHER 0.9.0
+# DITHER 1.0.0 for Windows x64
 
-Local ASCII art studio for Windows x64. This unsigned release candidate includes a native desktop app, source, test fixtures, two fonts and local people models. No account, uploads or network service is required.
+DITHER turns local images, movies and live camera frames into character artwork. It includes both fonts and the local face and person models. Processing works offline without an account.
 
-## Start
+## Launch
 
-Run **DITHER-0.9.0-Setup-x64.exe** from release and choose a folder. Launch DITHER from Start. For portable use, extract the entire portable ZIP and launch DITHER.exe beside _internal. In this workspace the unpacked application is already in dist/DITHER. Windows may flag the unsigned binaries. Follow your device's software policy.
+Run **DITHER-1.0.0-Setup-x64.exe** in release and choose a folder. Start DITHER from the Start menu. For portable use, extract the whole portable ZIP and keep DITHER.exe beside _internal. This workspace also has a ready-to-run copy in dist-v1/DITHER. The builds are unsigned. Follow your device's software policy.
 
-1. Choose Open Image or Open Video, or drop a local file. Precision and Pure ASCII start with source colour over black. Auto Optimize samples the media and chooses initial tone, contrast, density and edge settings.
-2. Use the right panel to tune the result. Font px set to Auto follows Columns. The status bar reports the actual integer grid. Double-click a slider to reset it. Each group has a reset arrow. Use the bookmark to save a preset.
-3. Open Subject & detail. Select by clicking a colour or dragging a box. Add and Subtract refine the selection. In video, pause on the relevant frame before correcting the selection. Tracking runs forward during playback and export. Clear returns to automatic detection and clears manual corrections.
-4. Under Canvas & wallpaper choose Source, a preset or custom dimensions. Fit adds margins, Fill crops and Original ratio derives height from the chosen width. Horizontal and Vertical position the picture. For a brighter look, try Source background around 30–50%.
-5. Export to a new file. Full exports re-render from the input. PNG and WebP support alpha. SVG reuses vector glyph shapes. TXT stores the character grid without colours. Hybrid includes a source-pixel blend and requires a raster or movie output. MP4 and WebM preserve the first audio track by default as stereo. GIF has no sound.
+## Simple
 
-Use the mouse wheel to zoom and drag to pan. Middle-drag pans during selection. Hold O to check the original. Use Compare to drag the split. Press 0 for fit, 1 for actual size, F11 or Escape for fullscreen, Space for video playback, Ctrl+O to open, Ctrl+E to export, Ctrl+Z and Ctrl+Y for history, Ctrl+H to return home and Ctrl+, for preferences.
+On first launch **SIMPLE** is selected. Use the arrow keys or click the selector to change modes. DITHER remembers the last choice.
 
-## Live video
+- **Open Image** or drop an image. DITHER chooses the character grid and colour settings. Drag the Compare Original divider to inspect the result. Save Image writes a lossless PNG at the oriented source size.
+- **Open Video** starts analysis and conversion. After the progress bar finishes, play or seek through the encoded movie. Save Video copies that MP4 to your chosen location without a second encode. Save before returning Home, opening another file or exiting. These actions discard the temporary movie. You can cancel and retry a conversion.
+- **Open Camera** starts the first available camera immediately. Windows camera permission is required. Switch Camera cycles through detected devices. Snapshot saves a PNG. Record starts a silent MP4 after you choose a filename. Virtual camera output starts only on your command. Home, switching media and closing the application release the device and stop outputs.
 
-Open Camera lists devices. Select a device, resolution and rate, then click **Start camera**. Camera capture requires Windows desktop camera permission. Use Snapshot for a still or Record for a silent MP4. Adaptive adjusts the live raster size. Stop outputs before unplugging. Stop camera, Home, opening another file or quitting releases the device. The app does not capture microphone audio.
+## Advanced
 
-For a virtual output install **DITHER-0.9.0-Camera-x64.exe** separately with administrator rights, then restart the receiving app. This optional DirectShow filter occupies the standard Unity Capture registration and refuses to replace an existing installation. Click DITHER Camera during capture, then select DITHER Camera in a 64-bit DirectShow client. Waiting means no active receiver has accepted the frames. Stop output explicitly. Uninstall the camera separately from Windows Installed apps after closing clients. Registration and compatibility still need end-user verification.
+Switch inside the editor to fine-tune the automatic settings. Returning to Simple keeps the manual adjustments and undo history for that source. The automatic movie can finish in the background during editing. Let it finish or cancel it to free the export queue before exporting your manual version.
 
-## Local data
+1. Use the right panel for Precision, Classic, Braille or Custom characters. Font px set to Auto follows Columns. The footer shows the actual grid. Double-click a slider to reset it. Use the bookmark to save a preset.
+2. In Subject & detail, choose Select and click a colour or drag a box. Use Add and Subtract to refine it. Pause a video before selecting. Corrections take effect from the chosen timestamp forward. Clear returns to automatic detection and removes manual corrections.
+3. In Canvas & wallpaper choose Source, a preset or custom dimensions. Fit adds margins, Fill crops and Original ratio derives height from width. Horizontal and Vertical position the picture. Adjust Source background intensity for brighter or darker cells.
+4. Export to a new file. PNG and WebP support alpha. SVG reuses glyph outlines and cell fills. TXT stores the Unicode grid without colours. Hybrid blends source pixels and requires a raster or movie format. MP4 preserves compatible AAC packets and converts other supported audio to stereo AAC. WebM uses Opus. GIF has no audio. DITHER uses the first audio track.
+5. In Camera choose the device, resolution and rate, then press Start camera. Adaptive varies render resolution. Mirror flips the input. No microphone is captured.
 
-Preferences, preset settings and rotating diagnostic logs live under %LOCALAPPDATA%\Dither. Recent paths are opt-in. Crash recovery by default stores the open file path and editing settings until clean close. Both are independently configurable in Preferences. No webcam frames go into these files. Uninstall preserves personal settings. Use DITHER_HOME to relocate this directory.
+Use the wheel to zoom and drag to pan in Advanced. Middle-drag pans during selection. Hold O to inspect the original, 0 to fit and 1 for actual size. F11 toggles fullscreen and Escape exits it. Space plays or pauses video. Ctrl+O opens a file, Ctrl+E saves or exports, Ctrl+Z and Ctrl+Y navigate history and Ctrl+H returns Home. Preferences are available on Home or in Advanced with Ctrl+,.
 
-See KNOWN_ISSUES.md and THIRD_PARTY_LICENSES.md before distribution. The source repository also includes BUILD_INSTRUCTIONS.md, ARCHITECTURE.md, TESTING.md, PROGRESS.md, screenshots under qa/desktop and example exports under examples.
+## Optional virtual output
+
+Install **DITHER-1.0.0-Camera-x64.exe** separately with administrator approval. This DirectShow filter uses the Unity Capture registration and refuses to overwrite an existing installation. Restart the receiving app. While capturing, choose Start Virtual Camera in Simple or DITHER Camera in Advanced. Select **DITHER Camera** in a 64-bit DirectShow client. Waiting means no receiver has accepted the frames. Stop the output before closing the client. Remove the camera separately from Windows Installed apps after closing clients. Registration and external client support still need hardware qualification.
+
+## Local data and recovery
+
+Preferences, presets and rotating logs live in %LOCALAPPDATA%\Dither. Recent paths are opt-in. Recovery stores the open file path and settings until clean close. Preferences controls both features. No camera frames are stored in these files. Uninstall preserves personal settings. DITHER_HOME relocates the profile. DITHER_CACHE sets a custom movie scratch folder. Use a local drive with free space for the temporary movie and saved copy. Abandoned conversion files are checked on next launch.
+
+Read KNOWN_ISSUES.md and THIRD_PARTY_LICENSES.md before distribution. The source includes BUILD_INSTRUCTIONS.md, ARCHITECTURE.md, TESTING.md, PROGRESS.md, screenshots in qa/v1 and example exports in examples/v1.
