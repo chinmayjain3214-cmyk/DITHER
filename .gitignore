@@ -1,0 +1,14 @@
+.venv/
+.cache/
+__pycache__/
+*.py[cod]
+build/
+dist/
+release/
+*.spec
+*.dll
+*.obj
+*.log
+qa/tmp/
+*.pdb
+*.exp
