@@ -83,7 +83,7 @@ class Jobs(QObject):
                 draft = src
                 if not self.review:
                     self.review = Reader(draft.path)
-                frame = self.review.read(seek)
+                frame = self.review.read(seek, check=check)
                 check()
                 if frame is None:
                     self.preview.emit(dict(key=key, end=True))
@@ -97,6 +97,7 @@ class Jobs(QObject):
                             self.review.time,
                             self.review.duration,
                             float(self.review.fps),
+                            self.review.interval,
                         ),
                     )
                 )
@@ -111,7 +112,11 @@ class Jobs(QObject):
                     if src is None:
                         raise ValueError("No video frames found.")
             elif action in ("seek", "step"):
-                src = self.reader.read(seek)
+                src = (
+                    self.reader.read(catch_up=seek, check=check)
+                    if action == "step"
+                    else self.reader.read(seek, check=check)
+                )
                 if src is None:
                     self.preview.emit(dict(key=key, end=True))
                     return
@@ -167,6 +172,7 @@ class Jobs(QObject):
                         self.reader.time,
                         self.reader.duration,
                         float(self.reader.fps),
+                        self.reader.interval,
                     )
                     if self.reader
                     else None,

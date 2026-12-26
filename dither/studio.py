@@ -21,8 +21,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .audio import AudioPreview
 from .canvas import Canvas, Landing
 from .config import ASSETS, Settings, Store
+from .experience import Experiences
 from .jobs import Jobs
 from .live_ui import CameraBar
 from .panel import ExportDialog, Panel
@@ -36,7 +38,7 @@ def clock(sec):
     return f"{int(sec // 60):02}:{sec % 60:05.2f}"
 
 
-class Studio(QMainWindow):
+class Studio(Experiences, QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("DITHER   /   ASCII Art Studio")
@@ -44,6 +46,8 @@ class Studio(QMainWindow):
         self.setAcceptDrops(True)
         self.store = Store()
         self.jobs = Jobs()
+        self.sound = AudioPreview()
+        self.interval = 1 / 30
         self.jobs.preview.connect(self.show_preview)
         self.jobs.progress.connect(self.progress)
         self.jobs.written.connect(self.written)
@@ -61,8 +65,9 @@ class Studio(QMainWindow):
         self.fresh = True
         self.t = self.duration = 0
         self.fps = 30
-        self.last_task = None
+        self.setup_mode()
         self.play_timer = QTimer(self, singleShot=True)
+        self.play_timer.setTimerType(Qt.PreciseTimer)
         self.play_timer.timeout.connect(self.advance)
         self.debounce = QTimer(self, singleShot=True, interval=85)
         self.debounce.timeout.connect(self.redraw)
@@ -157,7 +162,9 @@ class Studio(QMainWindow):
         self.camera_bar = CameraBar(self)
         work.addWidget(self.camera_bar)
         self.zoom = button(
-            "100%", slot=lambda: self.canvas.zoomto(1), tip="Actual size   /   1"
+            "100%",
+            slot=lambda: None if self.simple else self.canvas.zoomto(1),
+            tip="Actual size   /   1",
         )
         self.orig = button(
             "Original", "eye", self.view, "Hold O for original", toggle=True
@@ -232,6 +239,7 @@ class Studio(QMainWindow):
         self.live_badge.setAlignment(Qt.AlignCenter)
         self.live_badge.hide()
         v.addWidget(self.live_badge)
+        self.simple_widgets(v, work)
 
     def shortcuts(self):
         for name, fn in [
@@ -243,18 +251,24 @@ class Studio(QMainWindow):
             ("Ctrl+Y", self.redo),
             ("Ctrl+Shift+Z", self.redo),
             ("F11", self.full),
-            ("Space", self.play),
             ("Ctrl+0", self.canvas.fit),
-            ("Ctrl+1", lambda: self.canvas.zoomto(1)),
+            ("Ctrl+1", lambda: None if self.simple else self.canvas.zoomto(1)),
             ("Ctrl+\\", self.toggle_panel),
         ]:
             QShortcut(QKeySequence(name), self, activated=fn)
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_Escape and self.isFullScreen():
+        if (
+            e.key() == Qt.Key_Space
+            and self.mode == "Video"
+            and not isinstance(QApplication.focusWidget(), QLineEdit)
+        ):
+            self.play()
+        elif e.key() == Qt.Key_Escape and self.isFullScreen():
             self.full()
         elif (
             not isinstance(QApplication.focusWidget(), QLineEdit)
+            and (not self.simple or self.mode == "Image")
             and e.key() == Qt.Key_O
             and not e.modifiers()
         ):
@@ -262,7 +276,7 @@ class Studio(QMainWindow):
             self.canvas.update()
         elif e.key() == Qt.Key_0:
             self.canvas.fit()
-        elif e.key() == Qt.Key_1:
+        elif e.key() == Qt.Key_1 and not self.simple:
             self.canvas.zoomto(1)
         else:
             super().keyPressEvent(e)
@@ -274,8 +288,9 @@ class Studio(QMainWindow):
             super().keyReleaseEvent(e)
 
     def toggle_panel(self):
-        if not self.isFullScreen():
-            self.panel.setVisible(self.panel.isHidden())
+        if not self.simple and not self.isFullScreen():
+            self.panel_wanted = self.panel.isHidden()
+            self.panel.setVisible(self.panel_wanted)
 
     def full(self):
         if self.stack.currentWidget() != self.editor:
@@ -283,24 +298,22 @@ class Studio(QMainWindow):
         on = not self.isFullScreen()
         if on:
             self.previous_size = self.isMaximized()
-            self.panel_was = self.panel.isVisible()
             self.showFullScreen()
         elif self.previous_size:
             self.showMaximized()
         else:
             self.showNormal()
-        for w in (self.top, self.bottom, self.tools):
-            w.setVisible(not on)
-        self.panel.setVisible(not on and self.panel_was)
-        self.transport.setVisible(not on and self.mode == "Video")
-        self.camera_bar.setVisible(not on and self.mode == "Camera")
-        self.live_badge.setVisible(on and self.mode == "Camera")
+        self.layout_mode()
         self.canvas.fit()
 
     def view(self):
-        self.canvas.original = self.orig.isChecked()
-        self.canvas.compare = self.compare.isChecked()
-        self.canvas.showmask = self.mask.isChecked()
+        self.canvas.simple = self.simple
+        self.canvas.original = not self.simple and self.orig.isChecked()
+        self.canvas.compare = (
+            self.split_btn.isChecked() if self.simple else self.compare.isChecked()
+        )
+        self.canvas.showmask = not self.simple and self.mask.isChecked()
+        self.canvas.tool = "Pan" if self.simple else self.panel.tool.currentText()
         self.canvas.update()
 
     def detail_preview(self):
@@ -410,12 +423,22 @@ class Studio(QMainWindow):
         self.debounce.stop()
         self.save_timer.stop()
         self.camera_bar.stop()
+        self.automatic = self.manual = self.rendered = None
+        self.panel.setEnabled(True)
+        self.reviewing = self.loading = False
+        self.prepare_row.hide()
+        self.quick_note.hide()
+        self.split_btn.setChecked(False)
+        self.t = self.duration = 0
+        self.seek.setValue(0)
+        self.timecode.clear()
         self.canvas.clear()
         self.store.data.pop("recover", None)
         self.store.save()
 
     def landing(self):
         if self.jobs.exporting:
+            self.note("Finish or cancel the save first")
             self.message("Finish or cancel export first")
             return
         self.leave()
@@ -438,14 +461,18 @@ class Studio(QMainWindow):
         self.transport.setVisible(mode == "Video")
         self.camera_bar.setVisible(mode == "Camera")
         self.panel.tool.setCurrentIndex(0)
+        self.change_key = ""
         for b in (self.compare, self.orig, self.mask):
             b.setChecked(False)
         self.view()
         self.back.clear()
         self.forward.clear()
+        self.layout_mode()
         self.refresh()
 
     def camera(self):
+        if self.jobs.exporting:
+            return self.error("Finish or cancel the save before switching media.")
         if self.mode == "Camera" and self.camera_bar.cap:
             self.sync_tabs()
             return
@@ -455,15 +482,34 @@ class Studio(QMainWindow):
         self.camera_bar.scan()
         self.canvas.hint = "Choose your camera below, then start capture."
         self.message("CAMERA OFF")
+        self.live_controls()
+        if self.simple:
+            self.camera_bar.start_simple()
 
     def open_file(self, path, recovered=None):
+        if self.jobs.exporting:
+            return self.error("Finish or cancel the save before switching media.")
         path = Path(path)
         if not path.is_file():
             self.error("This file could not be found. Open it from its current folder.")
             return
         self.prepare("Video" if path.suffix[1:].lower() in MOVIES else "Image", path)
         self.restore = recovered
-        self.canvas.hint = "Decoding and analyzing…"
+        self.canvas.hint = (
+            "Preparing your artwork…" if self.simple else "Decoding and analyzing…"
+        )
+        if self.store.data["motion"]:
+            self.canvas.pulse.start()
+        self.loading = True
+        self.panel.setEnabled(False)
+        if self.simple and self.mode == "Video":
+            self.prepare_row.show()
+            self.convert_bar.show()
+            self.convert_bar.setRange(0, 0)
+            self.cancel_movie.show()
+            self.cancel_movie.setEnabled(True)
+            self.retry_movie.hide()
+            self.prepare_text.setText("Analyzing video…")
         self.draw("load", path)
 
     def dimensions(self):
@@ -477,7 +523,14 @@ class Studio(QMainWindow):
         self.panel.sync()
         self.undo_btn.setEnabled(bool(self.back))
         self.redo_btn.setEnabled(bool(self.forward))
-        self.export_btn.setEnabled(self.source is not None and not self.jobs.exporting)
+        d = self.jobs.draft
+        running = d and not (d.ready or d.cancel.is_set() or d.error)
+        self.export_btn.setEnabled(
+            self.source is not None and not self.jobs.exporting and not running
+        )
+        self.simple_mode.setEnabled(not self.jobs.exporting)
+        self.lightbar.sync()
+        self.split_btn.setEnabled(self.source is not None)
 
     def apply(self, settings, key=None):
         if settings == self.s:
@@ -498,14 +551,14 @@ class Studio(QMainWindow):
         self.save_timer.start()
 
     def undo(self):
-        if self.back:
+        if not self.simple and self.back:
             self.forward.append(self.s)
             self.s = self.back.pop()
             self.change_key = ""
             self.update_settings()
 
     def redo(self):
-        if self.forward:
+        if not self.simple and self.forward:
             self.back.append(self.s)
             self.s = self.forward.pop()
             self.update_settings()
@@ -523,11 +576,21 @@ class Studio(QMainWindow):
             self.draw("redraw")
 
     def draw(self, action, source=None, seek=None, limit=1800):
+        if (
+            action in ("step", "seek")
+            and self.mode == "Video"
+            and self.simple
+            and self.finished_movie()
+        ):
+            self.review(seek)
+            return
+        self.reviewing = False
         if source is None and self.source is None:
             return
         self.busy = True
         if self.mode != "Camera" and not self.playing:
             self.message("RENDERING")
+            self.lightbar.sync()
             if self.mode == "Image" and self.canvas.zoom >= 1 and action == "redraw":
                 limit = max(self.dimensions())
         self.jobs.submit(
@@ -543,6 +606,10 @@ class Studio(QMainWindow):
         if data["key"] != self.jobs.generation:
             return
         self.busy = False
+        if data.get("action") == "load":
+            self.loading = False
+            self.canvas.pulse.stop()
+            self.panel.setEnabled(True)
         if "error" in data:
             if self.mode == "Camera":
                 self.camera_bar.stop()
@@ -557,6 +624,13 @@ class Studio(QMainWindow):
             self.seek.setValue(10000)
             return
         action = data["action"]
+        if action == "review":
+            self.canvas.img = data["image"]
+            self.canvas.canvas = (data["image"].width(), data["image"].height())
+            self.canvas.update()
+            self.show_time(*data["movie"])
+            return
+        self.rendered = data["settings"]
         self.source = data["src"]
         self.pixels = data["pixels"]
         self.proxy = data["proxy"]
@@ -575,6 +649,10 @@ class Studio(QMainWindow):
         self.canvas.canvas = data["wh"]
         self.canvas.update()
         if action in ("load", "auto"):
+            if action == "load" or (
+                self.mode == "Camera" and (not self.automatic or self.simple)
+            ):
+                self.automatic = data["settings"]
             if action == "auto" and self.mode != "Camera":
                 self.back.append(self.s)
                 self.forward.clear()
@@ -586,9 +664,12 @@ class Studio(QMainWindow):
                 )[:8]
             self.refresh()
             if action == "load" and self.restore:
-                self.s = self.restore
+                if self.simple:
+                    self.manual = (self.restore, [], [])
+                else:
+                    self.s = self.restore
+                    self.update_settings()
                 self.restore = None
-                self.update_settings()
             self.save_timer.start()
         w, h = self.source.shape[:2][::-1]
         a, b = data["wh"]
@@ -609,29 +690,37 @@ class Studio(QMainWindow):
             self.camera_bar.deliver(data)
             self.export_btn.setEnabled(not self.jobs.exporting)
         if data["movie"]:
-            self.t, self.duration, self.fps = data["movie"]
+            self.show_time(*data["movie"])
+            if action == "load" and self.simple:
+                self.ensure_movie()
+        if self.simple and self.mode == "Image":
+            self.lightbar.sync()
+
+    def show_time(self, t, duration, fps, interval):
+        self.interval = interval
+        self.t, self.duration, self.fps = t, duration, fps
+        if self.simple:
+            self.timecode.setText(f"{clock(t)} / {clock(duration)}")
+        else:
             self.timecode.setText(
                 f"{clock(self.t)} / {clock(self.duration)}   {self.fps:.2f} fps"
             )
-            if not self.seek.isSliderDown():
-                self.seek.setValue(int(self.t / max(0.01, self.duration) * 10000))
-            if self.playing:
-                self.play_timer.start(
-                    max(
-                        0,
-                        int(
-                            1000
-                            * (
-                                self.t
-                                - self.play_origin
-                                + 1 / self.fps
-                                - time.monotonic()
-                            )
-                        ),
-                    )
+        if not self.seek.isSliderDown():
+            self.seek.setValue(int(self.t / max(0.01, self.duration) * 10000))
+        if self.playing:
+            self.play_timer.start(
+                max(
+                    0,
+                    int(
+                        1000
+                        * (self.t - self.play_origin + self.interval - time.monotonic())
+                    ),
                 )
+            )
 
     def play(self):
+        if self.simple and not self.finished_movie():
+            return
         if self.mode != "Video" or self.source is None:
             return
         if self.playing:
@@ -640,18 +729,25 @@ class Studio(QMainWindow):
         self.playing = True
         self.play_btn.setIcon(icon("pause"))
         ended = self.t >= self.duration - 0.001
-        self.play_origin = (0 if ended else self.t) - time.monotonic()
+        start = 0 if ended else self.t
+        when = time.monotonic()
+        self.play_origin = start - when
+        self.sound.play(self.jobs.draft.path if self.simple else self.path, start, when)
         if ended:
             self.draw("seek", seek=0)
         else:
-            self.advance()
+            self.play_timer.start(max(1, round(1000 * self.interval)))
 
     def advance(self):
         if self.playing:
-            self.draw("step")
+            at = self.play_origin + time.monotonic()
+            self.draw(
+                "step", seek=None if self.simple or self.s.corrections else at - 0.03
+            )
 
     def stop_play(self):
         self.play_timer.stop()
+        self.sound.stop()
         self.playing = False
         self.play_btn.setIcon(icon("play"))
 
@@ -676,6 +772,10 @@ class Studio(QMainWindow):
 
     def export(self):
         if self.source is None or self.jobs.exporting:
+            return
+        if self.simple:
+            return self.simple_save()
+        if not self.export_btn.isEnabled():
             return
         self.stop_play()
         movie = self.mode == "Video"
@@ -707,6 +807,7 @@ class Studio(QMainWindow):
         self.pause.setText("Pause")
         self.started = time.monotonic()
         self.jobs.save(path, source, s, dlg.options(), movie)
+        self.refresh()
 
     def pause_export(self):
         if self.jobs.paused.is_set():
@@ -727,11 +828,14 @@ class Studio(QMainWindow):
         self.jobs.exporting = False
         self.manage.hide()
         self.refresh()
+        self.layout_mode()
         status, path, detail = result
         if status == "error":
             self.error(detail)
         elif status == "ok":
             self.message(f"Saved {path.name}   /   {detail}")
+            if self.simple:
+                self.note("Saved " + path.name)
         else:
             self.message("Export cancelled")
 
@@ -781,7 +885,8 @@ class Studio(QMainWindow):
             and self.source is not None
             and self.store.data.get("recovery", True)
         ):
-            self.store.data["recover"] = [str(self.path), self.s.data()]
+            saved = self.manual[0] if self.simple and self.manual else self.s
+            self.store.data["recover"] = [str(self.path), saved.data()]
         self.store.save()
 
     def recover(self):
@@ -799,6 +904,8 @@ class Studio(QMainWindow):
         self.store.save()
 
     def settings(self):
+        if self.simple and self.stack.currentWidget() == self.editor:
+            return
         d = QDialog(self)
         d.setWindowTitle("Preferences")
         d.setMinimumWidth(415)
@@ -876,5 +983,6 @@ class Studio(QMainWindow):
             e.ignore()
             return
         self.leave()
+        self.sound.close()
         self.jobs.shutdown()
         e.accept()

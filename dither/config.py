@@ -118,6 +118,7 @@ class Store:
         effects = ctypes.c_int(1)
         ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(effects), 0)
         self.data = {
+            "experience": "Simple",
             "presets": {},
             "recent": [],
             "remember": False,

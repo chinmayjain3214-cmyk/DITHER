@@ -2,15 +2,22 @@
 
 import os
 import tempfile
+import threading
 import time
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
 import numpy as np
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from dither.config import Store
+from dither.stills import read_image
 from dither.studio import Studio
+from dither.video import Encode, export_movie
+from tests.test_video import film
 
 
 class SimulatedCapture:
@@ -59,14 +66,20 @@ class DesktopTests(TestCase):
         )
         self.errors = []
         self.enterContext(patch.object(Studio, "error", side_effect=self.errors.append))
+        self.enterContext(
+            patch.dict(os.environ, {"DITHER_CACHE": str(self.home / "drafts")})
+        )
         self.window = Studio()
+        self.window.sound.enabled = False
+        self.assertTrue(self.window.simple)
+        self.window.change_mode(False)
         self.window.store.data["gpu"] = False
         self.window.store.data["models"] = False
         self.window.show()
         self.addCleanup(self.window.close)
 
     def wait_for(self, test):
-        end = time.monotonic() + 7
+        end = time.monotonic() + 18
         while time.monotonic() < end:
             self.app.processEvents()
             if test():
@@ -119,3 +132,161 @@ class DesktopTests(TestCase):
         w.landing()
         self.assertNotIn("recover", w.store.data)
         self.assertFalse(self.errors)
+
+    def save(self, name):
+        target = self.home / name
+        with patch(
+            "dither.experience.QFileDialog.getSaveFileName",
+            return_value=(str(target), ""),
+        ):
+            self.window.export()
+        self.wait_for(lambda: not self.window.jobs.exporting)
+        self.assertTrue(target.exists(), self.errors)
+        return target
+
+    def test_simple_keyboard_automatic_and_manual(self):
+        w = self.window
+        self.assertEqual(Store().data["experience"], "Advanced")
+        b = w.home.selector.group.button(1)
+        b.setFocus()
+        QTest.keyClick(b, Qt.Key_Left)
+        self.assertTrue(w.simple)
+        self.assertEqual(Store().data["experience"], "Simple")
+        w.open_file(Path(__file__).parent / "astronaut.png")
+        self.wait_for(lambda: w.source is not None)
+        src, art, auto = w.source, w.pixels.copy(), w.s
+        self.assertTrue(w.panel.isHidden() and w.lightbar.save.isEnabled())
+        self.assertEqual((auto.mode, auto.style), ("Pure ASCII", "Precision"))
+        self.assertEqual(src.shape, art.shape)
+        w.change_mode(False)
+        self.assertEqual(auto, w.s)
+        w.panel.controls["brightness"][1].setValue(23)
+        self.wait_for(lambda: not w.busy and not w.debounce.isActive())
+        self.assertFalse(np.array_equal(w.pixels, art))
+        for _ in range(6):
+            w.change_mode(True)
+            w.undo()
+            w.change_mode(False)
+            self.assertEqual(w.s.brightness, 23)
+        w.change_mode(True)
+        self.assertFalse(w.lightbar.save.isEnabled())
+        self.wait_for(lambda: not w.busy)
+        self.assertIs(src, w.source)
+        self.assertEqual(w.s, auto)
+        np.testing.assert_array_equal(read_image(self.save("result.png")), art)
+        w.change_mode(False)
+        w.undo()
+        self.assertEqual(auto, w.s)
+        w.redo()
+        self.assertEqual(w.s.brightness, 23)
+        self.assertFalse(self.errors)
+
+    def test_inflight_single_movie_and_copy(self):
+        w = self.window
+        path = self.home / "input.mp4"
+        film(path)
+        gate = threading.Event()
+
+        def gated(dest, src, s, opts, report, check):
+            while not gate.wait(0.01):
+                check()
+            return export_movie(dest, src, s, Encode(encoder="CPU"), report, check)
+
+        with patch("dither.jobs.export_movie", side_effect=gated) as run:
+            w.change_mode(True)
+            w.open_file(path)
+            self.wait_for(lambda: run.called)
+            job = w.jobs.draft
+            for _ in range(5):
+                w.change_mode(False)
+                self.assertFalse(w.export_btn.isEnabled())
+                w.change_mode(True)
+            self.assertIs(job, w.jobs.draft)
+            gate.set()
+            self.wait_for(lambda: w.reviewing and not w.busy)
+            self.assertTrue(w.finished_movie())
+            self.assertEqual(job.fraction, 1.0)
+            self.assertTrue(w.lightbar.save.isEnabled())
+            w.draw("seek", seek=1.0)
+            self.wait_for(lambda: not w.busy)
+            self.assertAlmostEqual(w.t, 1.0, places=3)
+            target = self.save("copy.mp4")
+            self.assertEqual(job.path.read_bytes(), target.read_bytes())
+            self.assertEqual(run.call_count, 1)
+            w.change_mode(False)
+            self.wait_for(lambda: not w.busy)
+            self.assertAlmostEqual(w.t, 1.0, places=3)
+            w.landing()
+            self.wait_for(lambda: not job.path.parent.exists())
+            self.assertTrue(target.is_file())
+        self.assertFalse(self.errors)
+
+    def test_conversion_cancel_retry_and_early_exit(self):
+        w = self.window
+        path = self.home / "input.mp4"
+        film(path)
+
+        def interrupted(dest, src, s, opts, report, check):
+            report(0.3)
+            while True:
+                time.sleep(0.01)
+                check()
+
+        w.change_mode(True)
+        w.open_file(path)
+        w.cancel_movie.click()
+        self.assertIs(w.stack.currentWidget(), w.home)
+        w.change_mode(False)
+        w.camera()
+        self.assertTrue(w.panel.isEnabled())
+        w.landing()
+        w.change_mode(True)
+        with patch("dither.jobs.export_movie", side_effect=interrupted):
+            w.open_file(path)
+            self.wait_for(lambda: w.convert_bar.value() == 300)
+            job = w.jobs.draft
+            w.cancel_movie.click()
+            self.wait_for(lambda: w.retry_movie.isVisible())
+            self.assertFalse(job.path.parent.exists())
+        w.retry_movie.click()
+        self.wait_for(lambda: w.finished_movie() or self.errors)
+        self.assertFalse(self.errors)
+        self.assertIsNot(job, w.jobs.draft)
+        folder = w.jobs.draft.path.parent
+        w.landing()
+        self.wait_for(lambda: not folder.exists())
+
+    def test_simple_camera_and_disconnected(self):
+        w = self.window
+        w.change_mode(True)
+        with patch("dither.live_ui.devices", return_value=[]):
+            w.camera()
+            self.assertIn("No camera", w.canvas.hint)
+            self.assertFalse(self.mock.called)
+        w.flip_cam.click()
+        self.wait_for(lambda: w.source is not None)
+        self.assertTrue(w.camera_bar.isHidden())
+        self.assertFalse(w.camera_bar.rec or w.camera_bar.virtual)
+        saved = read_image(self.save("snapshot.png"))
+        self.assertEqual(saved.shape, (240, 320, 4))
+        w.flip_cam.click()
+        self.wait_for(lambda: w.source is not None)
+        self.assertEqual(self.cams[0].release_count, 1)
+        w.change_mode(False)
+        self.assertTrue(w.camera_bar.isVisible())
+        w.change_mode(True)
+        w.landing()
+        self.assertEqual(self.cams[1].release_count, 1)
+        self.assertFalse(self.errors)
+
+    def test_broken_media_recovers(self):
+        w = self.window
+        w.change_mode(True)
+        for suffix in ("mp4", "abc"):
+            path = self.home / ("broken." + suffix)
+            path.write_bytes(b"broken")
+            w.open_file(path)
+            self.wait_for(lambda: w.stack.currentWidget() == w.home)
+            self.assertFalse(w.jobs.draft)
+        self.assertEqual(len(self.errors), 2)
+        self.assertFalse(self.mock.called)

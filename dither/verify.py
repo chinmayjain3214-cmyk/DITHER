@@ -13,6 +13,7 @@ from .video import Encode, export_movie
 def verify(app, window, folder):
     folder.mkdir(exist_ok=True, parents=True)
     results = []
+    window.sound.enabled = False
 
     def wait(condition=lambda: True, seconds=18):
         end = time.monotonic() + seconds
@@ -45,7 +46,89 @@ def verify(app, window, folder):
     window.resize(1300, 705)
     window.show()
     wait()
+    window.change_mode(True)
+    wait(lambda: abs(window.home.selector.pos) < 0.001)
     shot("landing")
+    window.home.selector.group.button(1).click()
+    wait(lambda: abs(window.home.selector.pos - 1) < 0.001)
+    shot("landing-advanced")
+    window.home.selector.group.button(0).click()
+    window.open_file(folder / "portrait.png")
+    shot("simple-loading")
+    wait(
+        lambda: (
+            window.source is not None
+            and not window.busy
+            and window.canvas.graphicsEffect() is None
+        )
+    )
+    assert window.simple and window.panel.isHidden() and window.bottom.isHidden()
+    shot("simple-image")
+    window.split_btn.click()
+    shot("simple-compare")
+    window.split_btn.click()
+    window.full()
+    shot("simple-fullscreen")
+    window.full()
+    window.resize(832, 546)
+    shot("simple-small")
+    window.resize(1300, 705)
+    window.lightbar.advanced.click()
+    original = window.source
+    window.panel.controls["brightness"][1].setValue(18)
+    wait(lambda: not window.debounce.isActive() and not window.busy)
+    window.simple_mode.click()
+    wait(lambda: not window.busy)
+    window.lightbar.advanced.click()
+    wait(lambda: not window.busy)
+    assert window.s.brightness == 18 and window.source is original
+    window.landing()
+    window.change_mode(True)
+    window.open_file(folder / "input.mp4")
+    wait(
+        lambda: (
+            window.jobs.draft is not None
+            and window.jobs.draft.fraction >= 0.10
+            and window.canvas.graphicsEffect() is None
+        ),
+        60,
+    )
+    shot("simple-converting")
+    wait(lambda: window.finished_movie() and not window.busy and window.reviewing, 60)
+    shot("simple-video")
+    window.play()
+    wait(lambda: window.t > 0.18)
+    window.stop_play()
+    window.landing()
+    # Explicit fixture injection. A verification run cannot acquire a camera.
+    from . import live_ui
+    from .stills import read_image
+
+    previous = live_ui.devices, live_ui.Capture
+
+    class Fixture:
+        error = None
+
+        def __init__(self, *args):
+            self.img = read_image(folder / "portrait.png")
+
+        def latest(self):
+            return self.img
+
+        def close(self):
+            self.img = None
+
+    try:
+        live_ui.devices = lambda: [(0, "Fixture A"), (1, "Fixture B")]
+        live_ui.Capture = Fixture
+        window.camera()
+        wait(lambda: window.pixels is not None)
+        assert not window.camera_bar.rec and not window.camera_bar.virtual
+        shot("simple-camera-simulated")
+        window.landing()
+    finally:
+        live_ui.devices, live_ui.Capture = previous
+    window.change_mode(False)
     modal("preferences")
     window.settings()
     window.open_file(folder / "portrait.png")

@@ -25,3 +25,8 @@ Baseline 365e1a0 relaunched from dist, 13 UI states and 19 tests passed, pip che
 
 ## Shared rendering and movie lifetime
 Compared original versus optimized NASA and cat inputs from the running renderer. Implemented aspect-correct detector input, subject/texture/motion measurements, three trial renders, original-colour compensation with a cell fill, hybrid tone fixes, bounded paired movie sampling, AAC passthrough where supported and managed conversion storage. Render and pattern tests (12) and movie tests (4) passed. A six-frame analysis and a full queued conversion produced a real MP4, then removed the draft at shutdown. Next expose the shared pipeline through the mode controls.
+
+## Experiences and playback
+Added the animated keyboard selector, independent automatic and manual editor state, direct PNG and MP4 saves, on-demand camera startup, video conversion controls, and playback of the prepared file. Added a three-buffer WinMM playback worker with stereo PCM decode and offset handling. Delayed stale PNG saves until the active settings render. Reset the disabled panel on exit from an unfinished import. Fixed keyboard selection and reflowed narrow camera settings.
+
+27 automated tests passed in 11.145 s. A native Windows run captured and reviewed 22 screens under qa/v1. A silent device output probe succeeded and the synthetic decoded audio markers passed seek checks within 1 ms. Repeated mode changes produced a single conversion and an identical saved movie. No physical camera, microphone or machine-wide installation was used. Next improve tracking after occlusion, inspect final image tone, benchmark and verify the separate dist-v1 package. The new build spec is staged but has not yet been exercised.

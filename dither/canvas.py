@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from .atlas import build
 from .backend import paint
 from .config import ASSETS
+from .experience import Selector
 from .ui import button, icon, label, layout, qimage, row
 
 
@@ -181,14 +182,18 @@ class Landing(QWidget):
         intro.addWidget(label("ASCII ART STUDIO", "kicker"))
         intro.addSpacing(4)
         intro.addWidget(self.word)
-        intro.addSpacing(8)
-        intro.addWidget(
-            label(
-                "Transform images, video and live feeds\ninto full-colour character art.",
-                "body",
-            )
+        intro.addSpacing(14)
+        self.selector = Selector(host)
+        intro.addWidget(self.selector)
+        intro.addSpacing(9)
+        self.description = label(
+            "Import your media. DITHER handles the rest."
+            if host.simple
+            else "Fine-tune every detail of your artwork.",
+            "muted",
         )
-        intro.addSpacing(30)
+        intro.addWidget(self.description, 0, Qt.AlignHCenter)
+        intro.addSpacing(22)
         for name, key, fn in [
             ("Open Image", "image", host.image),
             ("Open Video", "video", host.movie),
@@ -212,7 +217,7 @@ class Landing(QWidget):
         content.addStretch(1)
         outer.addWidget(
             row(
-                label("LOCAL PROCESSING   /   0.9", "status"),
+                label("LOCAL PROCESSING   /   1.0", "status"),
                 None,
                 label("FIG. 01    TREFOIL", "status"),
             )
@@ -240,12 +245,16 @@ class Canvas(QWidget):
         self.img = self.source = self.mask = None
         self.compare = self.original = self.showmask = False
         self.tool = "Pan"
+        self.simple = False
         self.split = 0.5
         self.canvas = (1, 1)
         self.hint = "Select a device and start capture"
+        self.pulse = QTimer(self, interval=85)
+        self.pulse.timeout.connect(self.update)
         self.setMouseTracking(True)
 
     def clear(self):
+        self.pulse.stop()
         self.img = self.source = self.mask = None
         self.fit()
 
@@ -263,6 +272,8 @@ class Canvas(QWidget):
         self.update()
 
     def wheelEvent(self, e):
+        if self.simple:
+            return
         if self.img:
             self.zoomto(self.scale * 1.15 ** (e.angleDelta().y() / 120), e.position())
 
@@ -288,6 +299,8 @@ class Canvas(QWidget):
         ]
 
     def mousePressEvent(self, e):
+        if self.simple and not self.compare:
+            return
         if not self.img:
             return
         self.start = self.current = e.position()
@@ -301,6 +314,9 @@ class Canvas(QWidget):
             self.mouseMoveEvent(e)
 
     def mouseMoveEvent(self, e):
+        if self.simple and not self.compare:
+            self.setCursor(Qt.ArrowCursor)
+            return
         if self.start is None:
             self.setCursor(
                 Qt.SplitHCursor
@@ -337,6 +353,19 @@ class Canvas(QWidget):
         p = QPainter(self)
         p.fillRect(self.rect(), QColor("#090909"))
         if self.img is None:
+            if self.pulse.isActive():
+                import time
+
+                phase = time.monotonic() * 6
+                p.setRenderHint(QPainter.Antialiasing)
+                p.setPen(Qt.NoPen)
+                for i in range(9):
+                    value = int(128 + 100 * math.cos(phase - i * 0.65))
+                    p.setBrush(QColor(value, value, value))
+                    x = self.width() / 2 + (i - 4) * 8
+                    p.drawRoundedRect(
+                        QRectF(x - 2, self.height() / 2 - 34, 4, 12), 1, 1
+                    )
             p.setPen(QColor("#bcbcbc"))
             p.drawText(self.rect(), Qt.AlignCenter, self.hint)
             p.end()

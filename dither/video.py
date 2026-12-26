@@ -71,10 +71,15 @@ class Reader:
 
     def __init__(self, path, gpu=False):
         self.src = open_media(path, gpu)
-        self.v, self.fps, self.duration = timing(self.src)
+        try:
+            self.v, self.fps, self.duration = timing(self.src)
+        except Exception:
+            self.src.close()
+            raise
         self.start = (self.v.start_time or 0) * self.v.time_base
         self.frames = self.src.decode(self.v)
         self.time = -1
+        self.interval = 1 / float(self.fps)
 
     def previous(self):
         # Seek to the preceding key frame and locate the true predecessor PTS,
@@ -95,7 +100,7 @@ class Reader:
             prior = t
         return self.read(prior or 0)
 
-    def read(self, seek=None):
+    def read(self, seek=None, catch_up=None, check=lambda: None):
         if seek == "previous":
             return self.previous()
         if seek is not None:
@@ -104,12 +109,20 @@ class Reader:
             self.frames = self.src.decode(self.v)
         current = None
         for frame in self.frames:
+            check()
             current = frame
+            self.interval = (
+                float(frame.duration * frame.time_base)
+                if frame.duration and frame.duration > 0
+                else 1 / float(self.fps)
+            )
             self.time = (
                 float(frame.pts * frame.time_base - self.start)
                 if frame.pts is not None
                 else max(0, self.time + 1 / float(self.fps))
             )
+            if catch_up is not None and self.time + self.interval < catch_up:
+                continue
             if seek is None or self.time >= seek - 0.0001:
                 break
         if current is None:

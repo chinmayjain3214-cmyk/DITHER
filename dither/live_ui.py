@@ -24,13 +24,21 @@ class CameraBar(QWidget):
         self.inputs = Combo()
         self.inputs.setMinimumWidth(105)
         self.inputs.setMaximumWidth(300)
+        self.inputs.currentTextChanged.connect(self.inputs.setToolTip)
         self.size = Combo(["1280 × 720", "640 × 480", "1920 × 1080"])
         self.size.setMinimumWidth(112)
         self.rate = Combo(["30 fps", "24 fps", "15 fps", "60 fps"])
         self.rate.setMinimumWidth(82)
         self.start = button("Start camera", "camera", self.toggle, kind="box")
         self.refresh = button("", "reset", self.scan, "Refresh available devices")
-        body.addWidget(row(self.inputs, self.refresh, self.size, self.rate, self.start))
+        self.device_row = row(
+            self.inputs, self.refresh, self.size, self.rate, self.start
+        )
+        body.addWidget(self.device_row)
+        self.format_row = row()
+        body.addWidget(self.format_row)
+        self.format_row.hide()
+        self.compact = False
         self.mirror = QCheckBox("Mirror")
         self.adapt = QCheckBox("Adaptive")
         self.adapt.setChecked(True)
@@ -60,6 +68,17 @@ class CameraBar(QWidget):
         )
         self.controls(False)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        compact = self.width() < 630
+        if compact != self.compact:
+            self.compact = compact
+            target = self.format_row if compact else self.device_row
+            for widget in (self.size, self.rate, self.start):
+                target.layout().addWidget(widget)
+                widget.show()
+            self.format_row.setVisible(compact)
+
     def controls(self, on):
         for b in (self.snap, self.record, self.send):
             b.setEnabled(on)
@@ -77,6 +96,7 @@ class CameraBar(QWidget):
         if not self.inputs.count():
             self.inputs.addItem("No device")
         self.start.setEnabled(self.inputs.currentData() is not None)
+        self.inputs.setToolTip(self.inputs.currentText())
         self.size.setToolTip(
             "Capture request and output resolution. The device can negotiate another input size."
         )
@@ -86,6 +106,31 @@ class CameraBar(QWidget):
         return tuple(map(int, self.size.currentText().split(" × "))), int(
             self.rate.currentText().split()[0]
         )
+
+    def start_simple(self):
+        if self.inputs.currentData() is None:
+            self.host.canvas.hint = (
+                "No camera found. Connect one, then choose Start Camera."
+            )
+            self.host.canvas.update()
+            self.host.live_controls()
+            return
+        self.adapt.setChecked(True)
+        self.toggle()
+        self.host.live_controls()
+
+    def switch(self):
+        if self.rec or self.virtual:
+            return
+        if self.cap:
+            index = (self.inputs.currentIndex() + 1) % max(1, self.inputs.count())
+            self.stop()
+            self.inputs.setCurrentIndex(index)
+        else:
+            self.scan()
+        self.host.fresh = True
+        self.host.automatic = None
+        self.start_simple()
 
     def toggle(self):
         if self.cap:
@@ -111,6 +156,7 @@ class CameraBar(QWidget):
             self.rec = None
             self.record.setText("Record")
             self.record.setIcon(icon("record"))
+            self.host.live_controls()
             if error:
                 self.host.error(error)
             return
@@ -121,6 +167,7 @@ class CameraBar(QWidget):
             self.rec = LiveOutput(*self.config(), self.host.pixels, path)
             self.record.setText("Stop recording")
             self.record.setIcon(icon("stop"))
+            self.host.live_controls()
 
     def virtual_toggle(self):
         if self.virtual:
@@ -128,11 +175,13 @@ class CameraBar(QWidget):
             error = self.virtual.error
             self.virtual = None
             self.send.setText("DITHER Camera")
+            self.host.live_controls()
             if error:
                 self.host.error(error)
             return
         self.virtual = LiveOutput(*self.config(), self.host.pixels)
         self.send.setText("Stop virtual")
+        self.host.live_controls()
 
     def poll(self):
         if not self.cap:
@@ -146,7 +195,12 @@ class CameraBar(QWidget):
             self.record_toggle()
         if self.virtual and self.virtual.error:
             self.virtual_toggle()
-        if self.host.busy or not self.cap:
+        if (
+            self.host.busy
+            or not self.cap
+            or self.host.isMinimized()
+            and not (self.virtual or self.rec)
+        ):
             return
         frame = self.cap.latest()
         if frame is not None:
@@ -163,6 +217,8 @@ class CameraBar(QWidget):
         self.frames += 1
         elapsed = time.monotonic() - self.tic
         self.controls(True)
+        if self.host.simple:
+            self.host.live_controls()
         if elapsed >= 1:
             self.fps = self.frames / elapsed
             target = self.config()[1]
@@ -180,6 +236,16 @@ class CameraBar(QWidget):
             status += "   REC"
         if self.virtual:
             status += "   VIRTUAL ON" if self.virtual.ready else "   VIRTUAL WAITING"
+        if self.host.simple:
+            status = "Camera on"
+            if self.rec:
+                status += "    •    Recording"
+            if self.virtual:
+                status += (
+                    "    •    Virtual camera live"
+                    if self.virtual.ready
+                    else "    •    Virtual camera waiting for an app"
+                )
         self.host.message(status)
 
     def stop(self):
@@ -197,7 +263,11 @@ class CameraBar(QWidget):
         self.host.jobs.reset()
         self.host.busy = False
         self.host.source = self.host.pixels = None
-        self.host.canvas.hint = "Choose your camera below, then start capture."
+        self.host.canvas.hint = (
+            "Choose Start Camera to reconnect."
+            if self.host.simple
+            else "Choose your camera below, then start capture."
+        )
         self.host.canvas.clear()
         self.host.zoom.setText("Fit")
         self.host.source_label.clear()
@@ -205,3 +275,5 @@ class CameraBar(QWidget):
         self.host.device.clear()
         self.host.message("CAMERA OFF")
         self.host.export_btn.setEnabled(False)
+        if self.host.simple:
+            self.host.live_controls()

@@ -39,17 +39,18 @@ def memory():
 
 
 def run():
-    tmp = Path("qa/tmp")
+    tmp = Path("qa/tmp/v1-bench")
     tmp.mkdir(exist_ok=True, parents=True)
-    examples = Path("examples")
-    examples.mkdir(exist_ok=True)
+    examples = Path("examples/v1")
+    examples.mkdir(exist_ok=True, parents=True)
+    Path("qa/v1").mkdir(exist_ok=True, parents=True)
     src = read_image("tests/astronaut.png")
     log = {}
 
     def add(name, value):
         print(name, value, flush=True)
         log[name] = value
-        Path("qa/results.json").write_text(json.dumps(log, indent=2))
+        Path("qa/v1/results.json").write_text(json.dumps(log, indent=2))
 
     for gpu in [False, True]:
         r = Renderer()

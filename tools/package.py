@@ -13,7 +13,7 @@ import av
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
-dist = root / "dist/DITHER"
+dist = root / "dist-v1/DITHER"
 cache = root / ".cache"
 output = root / "release"
 output.mkdir(exist_ok=True)
@@ -28,24 +28,9 @@ def freeze():
             "-m",
             "PyInstaller",
             "--noconfirm",
-            "--onedir",
-            "--windowed",
-            "--noupx",
-            "--name=DITHER",
-            "--icon=assets/dither.ico",
-            "--version-file=tools/version.txt",
-            "--add-data=assets:assets",
-            "--add-data=native/match.cl:native",
-            "--add-binary=native/render.dll:native",
-            "--collect-all=av",
-            "--collect-all=cv2_enumerate_cameras",
-            "--exclude-module=tkinter",
-            "--exclude-module=matplotlib",
-            "--exclude-module=scipy",
-            "--exclude-module=IPython",
-            "--exclude-module=PySide6.QtQml",
-            "--exclude-module=PySide6.QtQuick",
-            "main.py",
+            "--distpath=dist-v1",
+            "--workpath=build/v1",
+            "DITHER-release.spec",
         ],
         check=True,
     )
@@ -107,10 +92,10 @@ def installer():
             check=True,
         )
     shutil.make_archive(
-        str(output / "DITHER-0.9.0-Portable-x64"), "zip", dist.parent, dist.name
+        str(output / "DITHER-1.0.0-Portable-x64"), "zip", dist.parent, dist.name
     )
-    with (output / "SHA256SUMS.txt").open("w") as f:
-        for p in sorted(output.glob("DITHER-0.9.0-*")):
+    with (output / "SHA256SUMS-1.0.0.txt").open("w") as f:
+        for p in sorted(output.glob("DITHER-1.0.0-*")):
             print(hashlib.sha256(p.read_bytes()).hexdigest(), p.name, file=f)
 
 

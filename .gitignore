@@ -4,6 +4,8 @@ __pycache__/
 *.py[cod]
 build/
 dist/
+dist-v1/
+qa/v1/portrait.png
 release/
 *.spec
 *.dll
@@ -15,3 +17,5 @@ qa/tmp/
 *.lib
 .ruff_cache/
 qa/desktop/portrait.png
+
+!DITHER-release.spec

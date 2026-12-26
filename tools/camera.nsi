@@ -2,11 +2,11 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 Name "DITHER Camera"
-OutFile "..\release\DITHER-0.9.0-Camera-x64.exe"
+OutFile "..\release\DITHER-1.0.0-Camera-x64.exe"
 RequestExecutionLevel admin
-VIProductVersion "0.9.0.0"
+VIProductVersion "1.0.0.0"
 VIAddVersionKey "ProductName" "DITHER Camera"
-VIAddVersionKey "FileVersion" "0.9.0"
+VIAddVersionKey "FileVersion" "1.0.0"
 VIAddVersionKey "FileDescription" "Optional DirectShow source for DITHER"
 VIAddVersionKey "LegalCopyright" "DITHER Studio and Unity Capture contributors"
 !define MUI_ICON "..\assets\dither.ico"
@@ -40,7 +40,7 @@ fresh:
 success:
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "${REMOVE}" "DisplayName" "DITHER Camera (x64)"
-  WriteRegStr HKLM "${REMOVE}" "DisplayVersion" "0.9.0"
+  WriteRegStr HKLM "${REMOVE}" "DisplayVersion" "1.0.0"
   WriteRegStr HKLM "${REMOVE}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"
