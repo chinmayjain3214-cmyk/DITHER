@@ -1,3 +1,30 @@
-# Build from source
+# Build and launch on Windows x64
 
-Run in Windows x64 PowerShell from the project root. Use CPython 3.13 x64 in .venv, install the locked requirements and compile native code before running the editor. Keep TEMP, TMP, PIP_CACHE_DIR and ZIG_GLOBAL_CACHE_DIR under .cache on D.
+Use Windows 11 x64, Python 3.13 x64 on PATH, PowerShell and 7-Zip installed at its standard Program Files location. The tested development host had 16 GB RAM and about 30 GB free on D. Use a local workspace with a few GB free. Source, fonts, ONNX weights, examples, tests and bootstrap scripts are in this repository. Dependencies are fetched only during setup.
+
+From the repository root in PowerShell, run the following commands.
+
+    .\tools\setup.ps1
+    .\.venv\Scripts\python.exe main.py
+
+Setup builds a local environment, installs requirements.txt, builds native/render.dll via Zig, verifies the pinned NSIS and Unity Capture downloads and extracts the installer compiler under .cache. No device registration is performed. If a compiler is blocked by an application sandbox, use a normal authorized Windows development shell. The build does not require disabling antivirus or changing Windows execution policy. Run .\tools\native.ps1 after editing native/render.c or native/match.cl.
+
+## Validation
+
+    .\tools\check.ps1
+    .\.venv\Scripts\python.exe -m tools.benchmark
+    .\.venv\Scripts\python.exe -m tools.orbit
+
+The first command runs regressions, generates local fixtures and launches the UI briefly. Screenshots are written under qa/desktop. The second command benchmarks synthetic and licensed inputs including a two-minute movie. The third builds the original ringed-planet test scene and renders its still and six-second video. Use an empty dedicated folder for verification artifacts. No physical camera is opened by these commands.
+
+To repeat the unregistered DirectShow loopback, close all virtual-camera applications first on a clean test machine without other Unity Capture senders or devices. Run .\tools\check_camera.ps1. It uses the downloaded DLL by absolute path in a temporary graph. It never invokes regsvr32.
+
+## Release
+
+    .\.venv\Scripts\python.exe tools\package.py
+
+PyInstaller rebuilds dist/DITHER. Keep unrelated files outside this generated directory. The packaging step gathers legal notices, compiles two Unicode NSIS installers, writes the portable ZIP and creates release/SHA256SUMS.txt. Options --freeze-only and --installer-only split those stages. The old frozen directory is replaced on rebuild. Qt and FFmpeg remain replaceable DLLs. No signing certificate is configured.
+
+To test the frozen executable in isolation, create a fresh directory with portrait.png from tests/astronaut.png and input.mp4 from qa/desktop. Set DITHER_HOME to a temporary settings directory. Run DITHER.exe --verify followed by the full fixture directory path. The runner writes screenshots, still.png, converted.mp4 and passed.json there. It opens no physical camera. For normal use run dist\DITHER\DITHER.exe with no flags or pass one local media path.
+
+The optional DITHER Camera installer needs administrator rights. It targets x64 DirectShow. Close camera clients and uninstall it separately in Installed apps. The studio installer is per-user. See KNOWN_ISSUES.md for outstanding checks.

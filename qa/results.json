@@ -1,0 +1,72 @@
+{
+  "720p Performance CPU": {
+    "first_ms": 63.27,
+    "mean_fps": 81.37,
+    "median_ms": 11.84,
+    "p95_ms": 19.66
+  },
+  "720p Performance NVIDIA GeForce RTX 2050": {
+    "first_ms": 1048.86,
+    "mean_fps": 92.08,
+    "median_ms": 10.26,
+    "p95_ms": 18.27
+  },
+  "Ultra 3840": {
+    "render_ms": [
+      85.7,
+      38.98,
+      37.21,
+      36.21
+    ],
+    "encode_with_render_seconds": 0.267,
+    "process_peak_mib": 314.1
+  },
+  "Ultra 7680": {
+    "render_ms": [
+      152.95,
+      124.73,
+      123.77,
+      119.98
+    ],
+    "encode_with_render_seconds": 0.918,
+    "process_peak_mib": 455.2
+  },
+  "Portrait at 64 square": {
+    "rgb_corr": 0.9927,
+    "edge_corr": 0.992,
+    "mean_channels_ref": [
+      141.6,
+      105.8,
+      96.5
+    ],
+    "mean_channels_art": [
+      72.7,
+      55.9,
+      51.3
+    ]
+  },
+  "Stationary noise changed cells percent stability 0": 10.09,
+  "Stationary noise changed cells percent stability 72": 0.05,
+  "120 s VFR 384x216 24 fps": {
+    "codec": "libx264",
+    "frames": 2880,
+    "duration": 120.020833,
+    "seconds": 18.69,
+    "rss_mib": [
+      417.3,
+      431.5,
+      431.6,
+      432.0,
+      432.3,
+      432.7,
+      432.7,
+      432.7,
+      433.1,
+      433.3,
+      433.3,
+      433.4,
+      431.1
+    ]
+  },
+  "1280x720 hardware video": "h264_qsv"
+}

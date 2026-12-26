@@ -3,11 +3,13 @@
   "preferences",
   "image",
   "comparison",
+  "mobile",
   "fullscreen",
   "small",
   "export",
   "error",
   "video",
   "movie-export",
-  "camera"
+  "camera",
+  "camera-small"
 ]

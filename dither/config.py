@@ -1,18 +1,39 @@
-from dataclasses import dataclass, field, asdict, fields
-from pathlib import Path
+import ctypes
 import json
 import os
 import sys
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 ASSETS = ROOT / "assets"
-HOME = Path(os.environ.get("DITHER_HOME", Path(os.getenv("LOCALAPPDATA", Path.home())) / "Dither"))
+HOME = Path(
+    os.environ.get(
+        "DITHER_HOME", Path(os.getenv("LOCALAPPDATA", Path.home())) / "Dither"
+    )
+)
 STYLES = ("Precision", "Classic", "Braille", "Custom")
 PROFILES = ("Performance", "Balanced", "Ultra")
-SIZES = [(1366,768),(1920,1080),(2560,1440),(3840,2160),(7680,4320),
-         (2560,1080),(3440,1440),(5120,1440),(1080,1920),(1080,2400),(1440,3200)]
-CUSTOM = {"Binary":"01", "Numbers":"0123456789", "Alphabet":"ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-          "Symbols":"*/<>+~!#$%&@?="}
+SIZES = [
+    (1366, 768),
+    (1920, 1080),
+    (2560, 1440),
+    (3840, 2160),
+    (7680, 4320),
+    (2560, 1080),
+    (3440, 1440),
+    (5120, 1440),
+    (1080, 1920),
+    (1080, 2400),
+    (1440, 3200),
+]
+CUSTOM = {
+    "Binary": "01",
+    "Numbers": "0123456789",
+    "Alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "Symbols": "*/<>+~!#$%&@?=",
+}
+
 
 @dataclass
 class Settings:
@@ -55,32 +76,60 @@ class Settings:
     width: int = 0
     height: int = 0
     regions: list = field(default_factory=list)
+    corrections: list = field(default_factory=list)
     models: bool = True
     gpu: bool = True
 
     def target(self, w, h):
         if not (self.width and self.height):
-            return (w,h)
-        return (self.width, max(1,round(h*self.width/w)) if self.fit=="Original ratio" else self.height)
+            return (w, h)
+        return (
+            self.width,
+            max(1, round(h * self.width / w))
+            if self.fit == "Original ratio"
+            else self.height,
+        )
+
+    def at_time(self, seconds):
+        """Apply the last manual correction at or before this display timestamp."""
+        if not self.corrections:
+            return self
+        from dataclasses import replace
+
+        active = []
+        for start, regions in self.corrections:
+            if start > seconds + 0.0001:
+                break
+            active = regions
+        return replace(self, regions=active, corrections=[])
 
     def data(self):
         return asdict(self)
 
     @classmethod
     def load(cls, data):
-        return cls(**{f.name:data[f.name] for f in fields(cls) if f.name in data})
+        return cls(**{f.name: data[f.name] for f in fields(cls) if f.name in data})
+
 
 class Store:
     def __init__(self):
-        HOME.mkdir(exist_ok=True,parents=True)
-        self.path=HOME/"studio.json"
-        self.data={"presets":{}, "recent":[], "remember":False, "gpu":True, "motion":True}
+        HOME.mkdir(exist_ok=True, parents=True)
+        self.path = HOME / "studio.json"
+        effects = ctypes.c_int(1)
+        ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(effects), 0)
+        self.data = {
+            "presets": {},
+            "recent": [],
+            "remember": False,
+            "gpu": True,
+            "motion": bool(effects.value),
+        }
         try:
             self.data.update(json.loads(self.path.read_text("utf8")))
-        except (OSError,ValueError,TypeError):
+        except (OSError, ValueError, TypeError):
             pass
 
     def save(self):
-        tmp=self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, ensure_ascii=False),"utf8")
-        os.replace(tmp,self.path)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.data, ensure_ascii=False), "utf8")
+        os.replace(tmp, self.path)
