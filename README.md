@@ -1,10 +1,10 @@
-# DITHER 1.0.0 for Windows x64
+# DITHER 1.0.1 for Windows x64
 
 DITHER turns local images, movies and live camera frames into character artwork. It includes both fonts and the local face and person models. Processing works offline without an account.
 
 ## Launch
 
-Run **DITHER-1.0.0-Setup-x64.exe** in release and choose a folder. Start DITHER from the Start menu. For portable use, extract the whole portable ZIP and keep DITHER.exe beside _internal. This workspace also has a ready-to-run copy in dist-v1/DITHER. The builds are unsigned. Follow your device's software policy.
+Run **DITHER-1.0.1-Setup-x64.exe** in release and choose a folder. Start DITHER from the Start menu. For portable use, extract the whole portable ZIP and keep DITHER.exe beside _internal. This workspace also has a ready-to-run copy in dist-v1/DITHER. The builds are unsigned. Follow your device's software policy.
 
 ## Simple
 
@@ -28,7 +28,9 @@ Use the wheel to zoom and drag to pan in Advanced. Middle-drag pans during selec
 
 ## Optional virtual output
 
-Install **DITHER-1.0.0-Camera-x64.exe** separately with administrator approval. This DirectShow filter uses the Unity Capture registration and refuses to overwrite an existing installation. Restart the receiving app. While capturing, choose Start Virtual Camera in Simple or DITHER Camera in Advanced. Select **DITHER Camera** in a 64-bit DirectShow client. Waiting means no receiver has accepted the frames. Stop the output before closing the client. Remove the camera separately from Windows Installed apps after closing clients. Registration and external client support still need hardware qualification.
+DITHER 1.0.1 fixes upside-down output in camera clients. If DITHER Camera is already installed, keep it. Close the old studio, launch 1.0.1 and restart virtual output. Mirror changes left and right only.
+
+For a new virtual camera installation, run **DITHER-1.0.0-Camera-x64.exe** separately with administrator approval. This DirectShow filter uses the Unity Capture registration and refuses to overwrite an existing installation. Restart the receiving app. While capturing, choose Start Virtual Camera in Simple or DITHER Camera in Advanced. Select **DITHER Camera** in a 64-bit DirectShow client. Waiting means no receiver has accepted the frames. Stop the output before closing the client. Remove the camera separately from Windows Installed apps after closing clients. Registration and external client support still need hardware qualification.
 
 ## Local data and recovery
 

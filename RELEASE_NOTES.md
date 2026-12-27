@@ -1,3 +1,9 @@
+# DITHER 1.0.1 for Windows x64
+
+- Corrects upside-down virtual camera output by writing rows in the order expected by the DirectShow filter. Both Simple and Advanced use the fix. The preview, saved files and Mirror control are unchanged.
+- Keep the existing DITHER Camera 1.0.0 component. Close the older DITHER app, launch the updated studio and start virtual output again.
+- The orientation test now checks distinct colours in all four corners on a dedicated test channel. The updated app is unsigned.
+
 # DITHER 1.0.0 • Windows x64
 
 This local release candidate adds an animated Simple and Advanced choice on the landing screen. The last selection is saved locally.

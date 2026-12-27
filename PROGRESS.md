@@ -44,3 +44,9 @@ The portable build passed 25 UI checks at both Qt scales. The installed build pa
 
 ### Next session
 Read the current checklist and known issues before making changes. Physical camera operation is unverified because the camera has not been explicitly authorized for testing. The optional machine-level filter requires an administrator-approved test environment. Follow DEVELOPMENT_PLAN.md for the remaining client, physical hardware, clean-system, driver and distribution checks. The installed driver cannot run NVENC here, and no signing identity or public distribution clearance was provided. Keep this build as the comparison point until a replacement has been verified.
+
+## 1.0.1 virtual camera row-order correction
+
+The Google Meet report exposed a vertical orientation bug missed by the earlier uniform-colour check. Reproduced both inverted patterns through the real DirectShow DLL on an isolated unregistered channel. The camera filter installed on this host matches the pinned binary. Updated the sender to write bottom-up RGBA scanlines directly into the mapping while preserving the existing horizontal setting, preview and recording. The orientation check now uses the negotiated sample format and verifies all four corners. Both patterns passed at all three sender sizes. The 34-test regression suite and Ruff passed. No physical camera or live conference was accessed. Keep the existing camera filter. The fix ships in the desktop application.
+
+The standalone 1.0.1 studio passed all 25 desktop checks. The embedded camera module matched the tested source. Updated the executable in dist-v1/DITHER after verification and preserved the 1.0.0 archives. The reported live Meet session was left untouched. A live receiver check with the user is still outstanding.

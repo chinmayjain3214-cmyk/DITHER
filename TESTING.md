@@ -1,3 +1,22 @@
+# DITHER 1.0.1 orientation verification
+
+The user's Google Meet screenshot showed an upright DITHER preview and an upside-down virtual feed. The old test used solid colours and could detect transport failure but missed row reversal. The installed camera filter matched the pinned binary by SHA-256. Its positive-height RGB bitmap expects the bottom row first.
+
+The revised native sample grabber reads the connected bitmap format and checks four corners in display order. The test loads the same DLL on unregistered slot 74, separate from the active camera channel. It alternates two synthetic character frames, each with four distinct quadrant colours.
+
+| Input to virtual sender | Displayed quadrants, top row / bottom row | Result |
+| --- | --- | --- |
+| 1280 × 720 before fix | BY / RG and RY / BG | Failed as expected, both vertically reversed |
+| 1280 × 720 after fix | RG / BY and BG / RY | Passed |
+| 640 × 480 after fix | RG / BY and BG / RY | Passed |
+| 1920 × 1080 after fix | RG / BY and BG / RY | Passed |
+
+The receiver negotiated 1920 × 1080 RGB24 for all runs. R, G, B and Y denote red, green, blue and yellow. The sender now copies rows in reverse order directly into the mapped output. The studio image stays unchanged. A unit test also covers already-mirrored input, channel preservation, source immutability and clearing on stop.
+
+All 34 tests and 25 packaged desktop checks passed. Ruff passed. The virtual camera module embedded in DITHER.exe matched the compiled source from the regression run. The native loopback used synthetic data only. No physical capture or live meeting was opened. A live Google Meet retest after this patch remains unverified.
+
+---
+
 # DITHER 1.0.0 verification report
 
 Local Windows x64 release candidate. Host configuration was Windows 11 build 26200, Core i5-13420H, 16 GB RAM, Intel UHD, RTX 2050 4 GB and NVIDIA driver 546.18. The prior report is preserved below. All results in this section refer to the 1.0.0 implementation.

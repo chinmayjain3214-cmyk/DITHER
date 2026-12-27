@@ -86,16 +86,18 @@ def installer():
         hashlib.sha256(camera.read_bytes()).hexdigest()
         == "72812f5363d8ecb45632253f8c8c888844b1b62e27616f3c8cc21064ccde25e5"
     )
-    for script in ("camera", "studio"):
+    # The camera filter has its own installer and version. A studio-only patch
+    # does not modify the existing driver package.
+    for script in ("studio",) if "--studio-only" in sys.argv else ("camera", "studio"):
         subprocess.run(
             [str(cache / "nsis/Bin/makensis.exe"), "/V2", f"tools/{script}.nsi"],
             check=True,
         )
     shutil.make_archive(
-        str(output / "DITHER-1.0.0-Portable-x64"), "zip", dist.parent, dist.name
+        str(output / "DITHER-1.0.1-Portable-x64"), "zip", dist.parent, dist.name
     )
-    with (output / "SHA256SUMS-1.0.0.txt").open("w") as f:
-        for p in sorted(output.glob("DITHER-1.0.0-*")):
+    with (output / "SHA256SUMS-1.0.1.txt").open("w") as f:
+        for p in sorted(output.glob("DITHER-1.0.1-*")):
             print(hashlib.sha256(p.read_bytes()).hexdigest(), p.name, file=f)
 
 
