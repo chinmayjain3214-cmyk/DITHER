@@ -1,3 +1,9 @@
+# Windows web setup verification
+
+The 1.0.1 web installer was exercised on Windows 11 x64 in a fresh folder with spaces in its name. It downloaded the embedded Python distribution and seven Windows wheels, verified all eight digests and created a Start menu shortcut. Launching the shortcut target with its configured arguments and the verification flag passed all 25 desktop checks using test media. The per-user uninstall removed the test folder, Start menu shortcut and Installed apps entry. No physical webcam or meeting was used. Clean-machine qualification remains open.
+
+The full suite passed 38 tests. The four web setup cases cover a valid wheel, a modified download, an invalid archive path and an unapproved package host. The tests use in-memory archives. Ruff formatting and lint checks passed. See [build instructions](BUILD_INSTRUCTIONS.md) to repeat the tests.
+
 # DITHER 1.0.1 orientation verification
 
 The user's Google Meet screenshot showed an upright DITHER preview and an upside-down virtual feed. The old test used solid colours and could detect transport failure but missed row reversal. The installed camera filter matched the pinned binary by SHA-256. Its positive-height RGB bitmap expects the bottom row first.
