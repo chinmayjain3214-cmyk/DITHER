@@ -18,6 +18,6 @@ The original application and the continuation use one engine. Git history retain
 1. On an authorized test machine, check physical activation, device change, mirror, adaptive rendering, snapshots, recording, frame timing and unplug recovery. Confirm the device is released on Home and quit.
 2. With administrator approval and no other Unity Capture registration, install the optional filter. Use a 64-bit DirectShow client to confirm the exact device name and each supported size and cadence. Stop, disconnect and reconnect. Remove it and check discovery again.
 3. Run the same source and packaged checks on clean Windows configurations, integrated-only and AMD systems. Measure long-play memory and audio sync. Retain the current fallback unless measurements justify a change.
-4. Before public distribution, resolve source and licensing review and obtain an owner-approved signing identity. Build from a reviewed checkpoint and repeat installed and portable verification on the signed artifacts.
+4. Before shipping the offline bundles, resolve the codec and source distribution review and obtain an owner-approved signing identity. Build from a reviewed checkpoint and repeat installed and portable verification on the signed artifacts.
 
 Keep the last verified packages until replacements pass their checks. Update PROGRESS.md after each milestone.

@@ -1,5 +1,6 @@
 # DITHER 1.0.1 for Windows x64
 
+- Adds a per-user [Windows web installer](INSTALLATION.md) for the GitHub release. It verifies the runtime and media downloads and leaves existing system Python installations alone.
 - Corrects upside-down virtual camera output by writing rows in the order expected by the DirectShow filter. Both Simple and Advanced use the fix. The preview, saved files and Mirror control are unchanged.
 - Keep the existing DITHER Camera 1.0.0 component. Close the older DITHER app, launch the updated studio and start virtual output again.
 - The orientation test now checks distinct colours in all four corners on a dedicated test channel. The updated app is unsigned.
@@ -15,4 +16,4 @@ This local release candidate adds an animated Simple and Advanced choice on the 
 - Playback includes audio and variable frame timing. Compatible AAC is copied to MP4. Progress, cancellation, low-space checks, locked scratch storage and save validation protect existing files.
 - OpenCL initialization runs alongside the first interactive render. The narrow camera layout reflows, the selector supports keyboard control and the two export experiences have separate controls.
 
-The previous local 0.9.0 packages remain available separately. The new build is unsigned. Physical webcam operation, machine-wide virtual camera registration and compatibility with third-party clients are still unverified. Read KNOWN_ISSUES.md before installation and THIRD_PARTY_LICENSES.md before public distribution.
+The original local builds were unsigned. Physical webcam operation, machine-wide virtual camera registration and compatibility with third-party clients are still unverified. Read KNOWN_ISSUES.md before installation and THIRD_PARTY_LICENSES.md before redistributing frozen builds.

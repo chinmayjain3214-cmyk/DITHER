@@ -53,3 +53,7 @@ The standalone 1.0.1 studio passed all 25 desktop checks. The embedded camera mo
 
 ## Green virtual camera standby investigation
 Verified 1.0.1 and the existing filter registration. The current desktop app was outside the camera workspace with no active sender. The screenshot matches the filter's inactive state. Added receiver-first and reconnection coverage to tools/check_filter.py using the real DLL on isolated slot 74, with synthetic input and the live output worker. All three format cases plus both connection cases passed. Documented the activation steps in README.md. No production binary, physical camera, system registration or meeting changes. For a live follow-up, check the Camera workspace status while the user explicitly enables virtual output and the client has the device selected.
+
+## GitHub release preparation
+
+Reviewed source history and sample media for publication. The frozen studio and portable archives remain local during the bundled codec review. Added a per-user web installer with a private Python runtime, pinned SHA-256 checks and a generated uninstall manifest. A first installation test exposed a missing Get-FileHash cmdlet in the installer's 32-bit Windows PowerShell process. Switched the bootstrap check to the .NET SHA-256 implementation and kept the expected digest unchanged. Added a source-only setup path that skips NSIS and the optional camera filter.

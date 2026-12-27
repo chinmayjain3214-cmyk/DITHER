@@ -1,4 +1,5 @@
-# Windows x64. Run from PowerShell after installing CPython 3.13 and 7-Zip.
+# Windows x64. Only the packaging tools need 7-Zip.
+param([switch]$AppOnly)
 $ErrorActionPreference="Stop"
 Set-Location (Split-Path $PSScriptRoot)
 New-Item -Force -ItemType Directory .cache\tmp | Out-Null
@@ -12,6 +13,7 @@ if (!(Test-Path .venv\Scripts\python.exe)) {
 .venv\Scripts\python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.txt
 if ($LASTEXITCODE -ne 0) {throw "Dependency setup failed"}
 & .\tools\native.ps1
+if ($AppOnly) { return }
 function Get-DitherDependency([string]$Url,[string]$File,[string]$Expected) {
     if (!(Test-Path -LiteralPath $File)) {
         .venv\Scripts\python -c "import urllib.request as u,sys; u.urlretrieve(sys.argv[1],sys.argv[2])" $Url $File

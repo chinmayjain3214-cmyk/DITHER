@@ -1,0 +1,37 @@
+name: Bug report
+description: Report a problem with installation, rendering, export or camera output.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Remove private media, personal file paths, names and meeting links.
+        For camera problems, include the status in DITHER and the name of the receiving app.
+  - type: input
+    id: version
+    attributes:
+      label: DITHER version and installation method
+      placeholder: 1.0.1, Windows web setup
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 x64
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the editing mode, media type and settings that trigger the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include any error message or installer step number.
+    validations:
+      required: true

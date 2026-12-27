@@ -1,13 +1,32 @@
-# Build and launch on Windows x64
+# Build DITHER on Windows x64
 
-Use Windows 11 x64, Python 3.13 x64 on PATH, PowerShell and 7-Zip installed at its standard Program Files location. The tested development host had 16 GB RAM and about 30 GB free on D. Use a local workspace with a few GB free. Source, fonts, ONNX weights, examples, tests and bootstrap scripts are in this repository. Dependencies are fetched only during setup.
+For everyday use, follow the [installer guide](INSTALLATION.md). These commands are for a Windows development checkout.
 
-From the repository root in PowerShell, run the following commands.
+## Run from source
 
-    .\tools\setup.ps1
-    .\.venv\Scripts\python.exe main.py
+Install Git and 64-bit CPython 3.13 with `python` on PATH. Use a local directory with a few GB free. In PowerShell, run the following commands.
 
-Setup builds a local environment, installs requirements.txt, builds native/render.dll via Zig, verifies the pinned NSIS and Unity Capture downloads and extracts the installer compiler under .cache. No device registration is performed. If a compiler is blocked by an application sandbox, use a normal authorized Windows development shell. The build does not require disabling antivirus or changing Windows execution policy. Run .\tools\native.ps1 after editing native/render.c or native/match.cl.
+```powershell
+git clone https://github.com/chinmayjain3214-cmyk/DITHER.git
+Set-Location DITHER
+.\tools\setup.ps1 -AppOnly
+.\.venv\Scripts\python.exe main.py
+```
+
+The setup script creates `.venv`, installs the pinned Windows wheels from `requirements.txt` and compiles `native/render.dll` with Zig. Fonts, model weights and sample media are in the repository. The app runs locally. Rebuild with `.\tools\native.ps1` after editing `native/render.c` or `native/match.cl`.
+
+## Build the public web installer
+
+Install 7-Zip in the standard Program Files directory. Run from a Git checkout so the installer can enumerate tracked application files.
+
+```powershell
+.\tools\setup.ps1
+.\.venv\Scripts\python.exe tools\web_setup.py
+```
+
+Full setup verifies and extracts NSIS and retrieves the pinned optional camera filter without registering it. The web build verifies its runtime archives in `.cache`, generates a file-by-file uninstall list and writes `release\DITHER-1.0.1-Web-Setup-x64.exe`. The installer fetches the runtime and packages directly from their upstream hosts on the target computer. The SHA-256 pins live in [web_setup.py](tools/web_setup.py) and [windows-wheels.json](tools/windows-wheels.json).
+
+To build the optional camera installer separately after full setup, run `.\.cache\nsis\Bin\makensis.exe tools\camera.nsi`. The 1.0.1 studio uses the camera component from 1.0.0.
 
 ## Validation
 
@@ -21,7 +40,9 @@ The first command runs regressions, generates local fixtures and launches the UI
 
 Run .\tools\check_camera.ps1 to verify DirectShow output. The test loads the pinned DLL by absolute path on an isolated unregistered channel (slot 74) and checks both coloured quadrant patterns using the negotiated bitmap orientation. It refuses to run on a registered or occupied test channel. It leaves the main DITHER Camera channel alone.
 
-## Release
+## Local frozen builds
+
+Run full setup first. The following bundles include third-party media binaries pending [distribution review](THIRD_PARTY_LICENSES.md). Keep them local.
 
     .\.venv\Scripts\python.exe tools\package.py
 
