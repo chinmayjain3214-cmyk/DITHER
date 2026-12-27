@@ -32,6 +32,15 @@ DITHER 1.0.1 fixes upside-down output in camera clients. If DITHER Camera is alr
 
 For a new virtual camera installation, run **DITHER-1.0.0-Camera-x64.exe** separately with administrator approval. This DirectShow filter uses the Unity Capture registration and refuses to overwrite an existing installation. Restart the receiving app. While capturing, choose Start Virtual Camera in Simple or DITHER Camera in Advanced. Select **DITHER Camera** in a 64-bit DirectShow client. Waiting means no receiver has accepted the frames. Stop the output before closing the client. Remove the camera separately from Windows Installed apps after closing clients. Registration and external client support still need hardware qualification.
 
+### Green camera preview in a calling app
+
+A green pattern with a message about image data means the camera filter is waiting for frames. Selecting DITHER Camera in the calling app alone does not start DITHER's output.
+
+1. Save any current edit. In Advanced, choose Camera, select the physical camera and press **Start camera**. Wait for a moving ASCII preview. Click **DITHER Camera** next to Record. The button changes to **Stop virtual**.
+2. In Simple, use **Open Camera** and then **Start Virtual Camera** instead.
+3. Keep DITHER on Camera. You can minimize its window. Home, an image or a video ends camera output. Check for **VIRTUAL ON** or **Virtual camera live** while the calling app has its camera enabled.
+4. If DITHER stays at **VIRTUAL WAITING**, keep output running and toggle the calling app's camera off and on. Check that DITHER Camera is selected. If the green display persists, note DITHER's status and whether its own preview is moving.
+
 ## Local data and recovery
 
 Preferences, presets and rotating logs live in %LOCALAPPDATA%\Dither. Recent paths are opt-in. Recovery stores the open file path and settings until clean close. Preferences controls both features. No camera frames are stored in these files. Uninstall preserves personal settings. DITHER_HOME relocates the profile. DITHER_CACHE sets a custom movie scratch folder. Use a local drive with free space for the temporary movie and saved copy. Abandoned conversion files are checked on next launch.

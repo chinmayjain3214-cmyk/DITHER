@@ -15,6 +15,8 @@ The receiver negotiated 1920 × 1080 RGB24 for all runs. R, G, B and Y denote re
 
 All 34 tests and 25 packaged desktop checks passed. Ruff passed. The virtual camera module embedded in DITHER.exe matched the compiled source from the regression run. The native loopback used synthetic data only. No physical capture or live meeting was opened. A live Google Meet retest after this patch remains unverified.
 
+Follow-up connection test with the 1.0.1 sender and the matching DirectShow DLL passed. The isolated receiver opened first and sat for 500 ms without a sender. Starting the live output worker delivered both expected patterns. After closing the receiver, the worker cleared its ready flag and the second receiver received both patterns without restarting the sender. The worker released its thread on stop. The test replaces device enumeration and uses only the unregistered test channel. This verifies the local connection sequence. Live Meet video remains unverified.
+
 ---
 
 # DITHER 1.0.0 verification report
